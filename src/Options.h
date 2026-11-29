@@ -446,7 +446,7 @@ namespace NLA::Options
 	{
 		const char* name;
 
-		Config::Attack Config::*config;
+		Config::Attack Config::* config;
 
 		/// Whether the kind is a concentration spell/staff, as opposed to its fire-and-forget counterpart.
 		bool concentration;

@@ -69,7 +69,7 @@ namespace NLA
 		SkillLevel SkillFor(const Options::AttackKind& kind, const RE::MagicItem* spell, RE::Actor* caster, SkillUsageContext context) {
 			using Sources = Options::Config::SkillSources;
 
-			Options::SkillSource Sources::*field;
+			Options::SkillSource Sources::* field;
 			switch (context) {
 			case kChargeTime:
 				field = &Sources::speed;

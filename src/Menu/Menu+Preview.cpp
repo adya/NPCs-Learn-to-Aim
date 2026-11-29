@@ -674,14 +674,14 @@ namespace NLA::Menu
 			constexpr float pinch = 0.17f;
 			const float     k = radius * pinch;
 			const ImVec2    star[] = {
-				   { center.x, center.y - radius },
-				   { center.x + k, center.y - k },
-				   { center.x + radius, center.y },
-				   { center.x + k, center.y + k },
-				   { center.x, center.y + radius },
-				   { center.x - k, center.y + k },
-				   { center.x - radius, center.y },
-				   { center.x - k, center.y - k },
+				{ center.x, center.y - radius },
+				{ center.x + k, center.y - k },
+				{ center.x + radius, center.y },
+				{ center.x + k, center.y + k },
+				{ center.x, center.y + radius },
+				{ center.x - k, center.y + k },
+				{ center.x - radius, center.y },
+				{ center.x - k, center.y - k },
 			};
 			AddPolyline(drawList, star, 8, IM_COL32(0, 0, 0, 220), ImDrawFlags_Closed, 3.5f);
 			AddPolyline(drawList, star, 8, IM_COL32(214, 214, 204, 255), ImDrawFlags_Closed, 1.6f);

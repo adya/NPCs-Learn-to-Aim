@@ -15,7 +15,7 @@ namespace NLA::Menu
 		constexpr const char* kBlindMultHeader = "Blind Mult";
 
 		/// What the skill picks for `part`: null for a weapon, whose skill is fixed (Archery). Only the magic kinds choose.
-		Options::SkillSource* SourceFor(const KindContext& kind, Options::SkillSource Config::SkillSources::*field) {
+		Options::SkillSource* SourceFor(const KindContext& kind, Options::SkillSource Config::SkillSources::* field) {
 			return kind.info.magic ? &(kind.cfg.skills.*field) : nullptr;
 		}
 
