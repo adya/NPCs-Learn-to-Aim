@@ -97,8 +97,8 @@ namespace NLA::Menu
 
 			Spacing();
 			if (Button("Reset Filters to Default")) {
-				npc.includeKeywords = Options::NPCConfig::defaultConfig.includeKeywords;
-				npc.excludeKeywords = Options::NPCConfig::defaultConfig.excludeKeywords;
+				npc.includeKeywords = Options::NPCBase.includeKeywords;
+				npc.excludeKeywords = Options::NPCBase.excludeKeywords;
 				syncBuffers();
 				Options::Save();
 			}
@@ -121,20 +121,19 @@ namespace NLA::Menu
 			Options::Load();
 			logger::info("Settings reloaded via menu");
 		}
-		ShowTooltip("Load settings from the INI file again, dropping unsaved changes.");
+		ShowTooltip("Read all INI files again.");
 
 		if (Button("Export Settings", ImVec2(250, 0))) {
 			Options::Export();
 			logger::info("Settings exported via menu");
 		}
-		ShowTooltip("Save all current settings to the INI file, including ones left at default.");
+		ShowTooltip("Save all current settings to NPCsLearnToAim.ini, including ones left at default.");
 
 		if (Button("Reset All to Defaults", ImVec2(250, 0))) {
-			Options::ResetNPC();
-			Options::ResetPlayer();
+			Options::ResetAll();
 			logger::info("All settings reset to defaults via menu");
 		}
-		ShowTooltip("Reset all NPC and Player settings to defaults.");
+		ShowTooltip("Delete NPCsLearnToAim_Menu.ini, which holds everything changed in this menu. Other INIs are not affected.");
 
 		Spacing();
 		RenderLogLevel();

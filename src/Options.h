@@ -434,7 +434,8 @@ namespace NLA::Options
 		Attack concentrationStaff;
 		Attack scroll;
 
-		/// Options that are `kNone` in the defaults are not supported: their keys are ignored with a warning.
+		/// Keys that are missing keep the value of `defaults`. Options that are `kNone` in them are not supported: their keys are ignored with a
+		/// warning.
 		static Config FromIni(CSimpleIniA& ini, const char* section, const Config& defaults);
 
 		const Attack& For(const struct AttackKind& kind) const;
@@ -583,7 +584,7 @@ namespace NLA::Options
 
 	struct PlayerConfig : Config
 	{
-		static PlayerConfig FromIni(CSimpleIniA& ini);
+		static PlayerConfig FromIni(CSimpleIniA& ini, const PlayerConfig& fallback);
 
 		static const PlayerConfig defaultConfig;
 	};
@@ -594,7 +595,7 @@ namespace NLA::Options
 		std::vector<std::string> excludeKeywords{};
 		std::vector<std::string> includeKeywords{};
 
-		static NPCConfig FromIni(CSimpleIniA& ini);
+		static NPCConfig FromIni(CSimpleIniA& ini, const NPCConfig& fallback);
 
 		static const NPCConfig defaultConfig;
 	};
@@ -602,6 +603,10 @@ namespace NLA::Options
 
 	inline NPCConfig    NPC{ NPCConfig::defaultConfig };
 	inline PlayerConfig Player{ PlayerConfig::defaultConfig };
+
+	/// The options without the menu's changes: the defaults with the other INIs applied. The menu resets to these and only saves what differs.
+	inline NPCConfig    NPCBase{ NPCConfig::defaultConfig };
+	inline PlayerConfig PlayerBase{ PlayerConfig::defaultConfig };
 
 	/// Returns configuration for given actor. Note, that only common configuration is returned.
 	inline const Config& For(const RE::Actor* actor) {
@@ -622,14 +627,21 @@ namespace NLA::Options
 
 	spdlog::level::level_enum LogLevel();
 
+	/// Merges `Data\SKSE\Plugins\NPCsLearnToAim.ini` next to the DLL, then the INIs of the `NPCsLearnToAim` folder alphabetically, then the
+	/// menu's `NPCsLearnToAim_Menu.ini` from that folder. A key read later replaces one read earlier.
 	void Load();
+
+	/// Writes what differs from the base options to the menu's INI, and deletes from it what doesn't. No other INI is changed.
 	void Save();
 
-	/// Writes all options at their current values to the INI file.
+	/// Writes all options at their current values to `NPCsLearnToAim.ini`, and reloads.
 	void Export();
 
 	void ResetNPC();
 	void ResetPlayer();
+
+	/// Deletes the menu's INI and reloads.
+	void ResetAll();
 
 	/// Forgets a custom skill, putting everything that scales with it back to its default skill, and saves.
 	void RemoveCustomSkill(SkillSource source);

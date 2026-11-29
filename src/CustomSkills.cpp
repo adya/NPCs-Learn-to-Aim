@@ -4,7 +4,7 @@
 
 namespace NLA::CustomSkills
 {
-	namespace // Skill Source
+	namespace  // Skill Source
 	{
 		/// `kTotal` stands for "not supported", so the slots come after it.
 		constexpr auto kFirstSource = static_cast<std::size_t>(Options::SkillSource::kTotal) + 1;
@@ -22,7 +22,7 @@ namespace NLA::CustomSkills
 
 namespace NLA::CustomSkills
 {
-	namespace // Globals
+	namespace  // Globals
 	{
 		const RE::TESGlobal* LookupByRecord(const std::string& form) {
 			using namespace clib_util::distribution;
@@ -66,7 +66,7 @@ namespace NLA::CustomSkills
 
 namespace NLA::CustomSkills
 {
-	namespace // Skills
+	namespace  // Skills
 	{
 		std::array<Skill, kCapacity> skills;
 		bool                         dataLoaded = false;
@@ -149,7 +149,7 @@ namespace NLA::CustomSkills
 
 namespace NLA::CustomSkills
 {
-	namespace // Error Hndling
+	namespace  // Error Hndling
 	{
 		/// The names the built-in sources have in the INI.
 		constexpr std::array kReservedNames{ "SpellSkill", "Highest", "Enchanting", "Archery" };
@@ -202,39 +202,91 @@ namespace NLA::CustomSkills
 
 namespace NLA::CustomSkills
 {
-	namespace // INI
+	namespace  // INI
 	{
 		constexpr const char* kSection = "CustomSkills";
 
-		void Load(CSimpleIniA& ini) {
-			for (auto& skill : skills) {
-				skill = {};
-			}
+		struct Declaration
+		{
+			std::string name;
+			std::string form;
+		};
 
+		/// The skills of the INIs other than the menu's, which the menu's changes are compared against.
+		std::vector<Declaration> baseSkills;
+
+		std::vector<Declaration> Read(CSimpleIniA& ini) {
 			CSimpleIniA::TNamesDepend keys;
 			ini.GetAllKeys(kSection, keys);
 			keys.sort(CSimpleIniA::Entry::LoadOrder());
 
+			std::vector<Declaration> result;
 			for (const auto& key : keys) {
-				if (const auto error = ValidateName(key.pItem); error != NameError::kNone) {
-					logger::warn("[{}] {} is ignored: {}", kSection, key.pItem, LogReason(error));
-					continue;
-				}
-				Add(key.pItem, ini.GetValue(kSection, key.pItem, ""));
+				result.push_back({ key.pItem, ini.GetValue(kSection, key.pItem, "") });
+			}
+			return result;
+		}
+
+		auto FindDeclaration(std::vector<Declaration>& declarations, std::string_view name) {
+			return std::ranges::find_if(declarations, [&](const Declaration& entry) { return clib_util::string::iequals(entry.name, name); });
+		}
+	}
+
+	void Load(CSimpleIniA& base, CSimpleIniA& menu) {
+		for (auto& skill : skills) {
+			skill = {};
+		}
+
+		baseSkills = Read(base);
+		auto declared = baseSkills;
+		for (auto& entry : Read(menu)) {
+			if (const auto it = FindDeclaration(declared, entry.name); it != declared.end()) {
+				it->form = std::move(entry.form);
+			} else {
+				declared.push_back(std::move(entry));
 			}
 		}
 
-		void Save(CSimpleIniA& ini) {
-			// Deletions first: a skill may have been added again under the name of a removed one, in another slot.
-			for (const auto& skill : skills) {
-				if (!skill.used && !skill.name.empty()) {
-					ini.Delete(kSection, skill.name.c_str(), true);
-				}
+		// Checked while no skill is declared, so only the name itself can be wrong. Those are never loaded, so the menu has nothing to say about them.
+		std::erase_if(baseSkills, [](const Declaration& entry) { return entry.form.empty() || ValidateName(entry.name) != NameError::kNone; });
+
+		for (const auto& [name, form] : declared) {
+			// An empty value is a removed skill.
+			if (form.empty()) {
+				continue;
 			}
-			for (const auto& skill : skills) {
-				if (skill.used) {
-					ini.SetValue(kSection, skill.name.c_str(), skill.rawForm.c_str());
-				}
+			if (const auto error = ValidateName(name); error != NameError::kNone) {
+				logger::warn("[{}] {} is ignored: {}", kSection, name, LogReason(error));
+				continue;
+			}
+			Add(name, form);
+		}
+	}
+
+	void Save(CSimpleIniA& menu) {
+		menu.Delete(kSection, nullptr);
+
+		for (const auto& skill : skills) {
+			if (!skill.used) {
+				continue;
+			}
+			const auto base = FindDeclaration(baseSkills, skill.name);
+			if (base == baseSkills.end() || base->form != skill.rawForm) {
+				menu.SetValue(kSection, skill.name.c_str(), skill.rawForm.c_str());
+			}
+		}
+		for (const auto& entry : baseSkills) {
+			if (!FindByName(entry.name)) {
+				menu.SetValue(kSection, entry.name.c_str(), "");
+			}
+		}
+	}
+
+	void Export(CSimpleIniA& ini) {
+		ini.Delete(kSection, nullptr);
+		for (const auto& skill : skills) {
+			if (skill.used) {
+				ini.SetValue(kSection, skill.name.c_str(), skill.rawForm.c_str());
 			}
 		}
 	}

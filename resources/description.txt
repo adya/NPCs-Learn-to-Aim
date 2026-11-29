@@ -175,15 +175,18 @@ First of all, [b]NPCs Learn to Aim[/b] is built (and balanced) around Vanilla ga
 [*][b]fBowNPCSpreadAngle[/b] [i][size=1][color=#b6b6b6](default: [b]4[/b])[/color][/size][/i] - the maximum angle (in degrees) of projectiles deflection upon firing. The aiming model produces a multiplier for this setting to determine where a projectile will go. Decreasing it will reduce projectiles spread. A value of [b]0[/b] guarantees perfect shots at aiming point.[/*]
 [/list]
 
-You can customize just about any aspect of the mod in the menu or the old-fashioned way - by editing the INI file.
+You can customize just about any aspect of the mod in the menu or the old-fashioned way - by editing INI files.
+
+Options are read from [i]Data/SKSE/Plugins/NPCsLearnToAim.ini[/i] first, and then from any number of [i].ini[/i] files placed under [i]Data/SKSE/Plugins/NPCsLearnToAim/[/i], in alphabetical order. A file read later overrides the same options of those read before it. Changes made in the menu are kept apart in [i]NPCsLearnToAim_Menu.ini[/i] inside that folder: it is read last, and your other INIs are left untouched (except by Export).
 
 [img width=1221]https://staticdelivery.nexusmods.com/mods/1704/images/117908/117908-1795636446-957652675.png[/img]
 
 A couple of tips:
 [list]
 [*]Most menu elements have tooltips with explanations and details.[/*]
-[*]Use Actions in the General section to export all settings to the INI, for sharing or to see all the values.[/*]
-[*]The same Actions can load settings from the INI at any time. [/*]
+[*]Reset buttons undo the changes made in the menu. Reset All deletes the menu's INI.[/*]
+[*]Use Actions in the General section to export all settings to [i]NPCsLearnToAim.ini[/i], for sharing or to see all the values.[/*]
+[*]The same Actions can reload settings from the INIs at any time. [/*]
 [/list]
 
 

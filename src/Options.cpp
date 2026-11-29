@@ -1,4 +1,5 @@
 #include "Options.h"
+#include "CLIBUtil/distribution.hpp"
 #include "CLIBUtil/string.hpp"
 #include "CustomSkills.h"
 #include "Helpers.h"
@@ -386,33 +387,50 @@ namespace NLA::Options
 		RE::BSSpinLock                       learnersLock;
 		std::unordered_map<RE::FormID, bool> learners;
 
-		const std::filesystem::path kIniPath = R"(Data\SKSE\Plugins\NPCsLearnToAim.ini)";
+		const std::filesystem::path kMainIniPath = R"(Data\SKSE\Plugins\NPCsLearnToAim.ini)";
+		const std::filesystem::path kConfigsPath = R"(Data\SKSE\Plugins\NPCsLearnToAim)";
+		constexpr std::string_view  kMenuIniName = "NPCsLearnToAim_Menu.ini";
+		const std::filesystem::path kMenuIniPath = kConfigsPath / kMenuIniName;
 
-		/// Updates the INI file with the current options, or all of them when `writeDefaults` is set.
-		void Write(bool writeDefaults) {
-			CSimpleIniA ini{};
-			ini.SetUnicode();
-			ini.LoadFile(kIniPath.string().c_str());
+		/// The log level that the INIs other than the menu's set.
+		spdlog::level::level_enum baseLogLevel = spdlog::level::info;
 
-			const auto logLevel = spdlog::level::to_string_view(spdlog::default_logger()->level());
-			if (writeDefaults || logLevel != spdlog::level::to_string_view(spdlog::level::info)) {
-				ini.SetValue("Log", "sLogLevel", std::string(logLevel.data(), logLevel.size()).c_str());
-			} else {
-				ini.Delete("Log", "sLogLevel", true);
+		/// Every INI but the menu's, in the order they are merged: the one next to the DLL, then those in the folder alphabetically.
+		std::vector<std::filesystem::path> ConfigPaths() {
+			std::vector<std::filesystem::path> paths;
+			std::error_code                    error;
+			if (std::filesystem::is_directory(kConfigsPath, error)) {
+				paths = clib_util::distribution::get_configs_paths(kConfigsPath);
+				std::erase_if(paths, [](const auto& path) { return clib_util::string::iequals(path.filename().string(), kMenuIniName); });
 			}
+			if (std::filesystem::exists(kMainIniPath, error)) {
+				paths.insert(paths.begin(), kMainIniPath);
+			}
+			return paths;
+		}
 
-			CustomSkills::Save(ini);
+		/// Adds the file's keys to `ini`, replacing those it already has. A missing file is not an error.
+		bool MergeFile(CSimpleIniA& ini, const std::filesystem::path& path) {
+			std::error_code error;
+			return !std::filesystem::exists(path, error) || ini.LoadFile(path.c_str()) >= 0;
+		}
 
-			SaveConfig(ini, "NPC", NPC, NPCConfig::defaultConfig, writeDefaults);
-			SaveConfig(ini, "Player", Player, PlayerConfig::defaultConfig, writeDefaults);
+		spdlog::level::level_enum ReadLogLevel(const CSimpleIniA& ini) {
+			const auto level = spdlog::level::from_str(ini.GetValue("Log", "sLogLevel", "info"));
+			return level == spdlog::level::off ? spdlog::level::info : level;
+		}
 
-			SetOrDeleteKeywords(ini, "NPC", "sExcludeKeywords", NPC.excludeKeywords, NPCConfig::defaultConfig.excludeKeywords, writeDefaults);
-			SetOrDeleteKeywords(ini, "NPC", "sIncludeKeywords", NPC.includeKeywords, NPCConfig::defaultConfig.includeKeywords, writeDefaults);
+		void SetLogLevelValue(CSimpleIniA& ini, spdlog::level::level_enum level) {
+			const auto name = spdlog::level::to_string_view(level);
+			ini.SetValue("Log", "sLogLevel", std::string(name.data(), name.size()).c_str());
+		}
 
-			ini.SaveFile(kIniPath.string().c_str());
-
-			// Every settings edit ends up here, including the master switch and keyword filters.
-			InvalidateActorCache();
+		void SaveFile(CSimpleIniA& ini, const std::filesystem::path& path) {
+			std::error_code error;
+			std::filesystem::create_directories(path.parent_path(), error);
+			if (ini.SaveFile(path.c_str()) < 0) {
+				logger::error("Failed to save settings to {}", path.string());
+			}
 		}
 	}
 
@@ -451,14 +469,14 @@ namespace NLA::Options
 	}
 
 	spdlog::level::level_enum LogLevel() {
+		// Called before the log exists, so nothing is reported here: `Load` does that.
 		CSimpleIniA ini{};
 		ini.SetUnicode();
-		if (ini.LoadFile(kIniPath.string().c_str()) < 0) {
-			return spdlog::level::info;
+		for (const auto& path : ConfigPaths()) {
+			MergeFile(ini, path);
 		}
-
-		const auto level = spdlog::level::from_str(ini.GetValue("Log", "sLogLevel", "info"));
-		return level == spdlog::level::off ? spdlog::level::info : level;
+		MergeFile(ini, kMenuIniPath);
+		return ReadLogLevel(ini);
 	}
 
 	void Load() {
@@ -466,17 +484,42 @@ namespace NLA::Options
 		InvalidateActorCache();
 
 		logger::info("{:*^{}}", "OPTIONS", kTableWidth);
-		CSimpleIniA ini{};
-		ini.SetUnicode();
-		if (ini.LoadFile(kIniPath.string().c_str()) >= 0) {
-			// First, as the skill sources refer to them by name.
-			CustomSkills::Load(ini);
-			NPC = NPCConfig::FromIni(ini);
-			Player = PlayerConfig::FromIni(ini);
-		} else {
-			logger::info(R"(Data\SKSE\Plugins\NPCsLearnToAim.ini not found. Default options will be used.)");
-			logger::info("");
+
+		// The menu's changes are read apart from the rest, so that the menu knows what it changes and what to reset to.
+		CSimpleIniA base{};
+		base.SetUnicode();
+		CSimpleIniA menu{};
+		menu.SetUnicode();
+
+		const auto read = [](CSimpleIniA& ini, const std::filesystem::path& path) {
+			logger::info("\tINI : {}", path.string());
+			if (!MergeFile(ini, path)) {
+				logger::error("Failed to read {}", path.string());
+			}
+		};
+
+		const auto      paths = ConfigPaths();
+		std::error_code error;
+		const bool      hasMenuIni = std::filesystem::exists(kMenuIniPath, error);
+		if (paths.empty() && !hasMenuIni) {
+			logger::info("No INIs found. Default options will be used.");
 		}
+		for (const auto& path : paths) {
+			read(base, path);
+		}
+		if (hasMenuIni) {
+			read(menu, kMenuIniPath);
+		}
+		logger::info("");
+
+		baseLogLevel = ReadLogLevel(base);
+
+		// First, as the skill sources refer to them by name.
+		CustomSkills::Load(base, menu);
+		NPCBase = NPCConfig::FromIni(base, NPCConfig::defaultConfig);
+		PlayerBase = PlayerConfig::FromIni(base, PlayerConfig::defaultConfig);
+		NPC = NPCConfig::FromIni(menu, NPCBase);
+		Player = PlayerConfig::FromIni(menu, PlayerBase);
 
 		if (NPC.enabled) {
 			LogConfig("NPC", NPC, true);
@@ -496,23 +539,84 @@ namespace NLA::Options
 	}
 
 	void Save() {
-		Write(false);
+		// Every settings edit ends up here, including the master switch and keyword filters.
+		InvalidateActorCache();
+
+		CSimpleIniA ini{};
+		ini.SetUnicode();
+		if (!MergeFile(ini, kMenuIniPath)) {
+			logger::error("Failed to read {}, the change is not saved", kMenuIniPath.string());
+			return;
+		}
+
+		const auto logLevel = spdlog::default_logger()->level();
+		if (logLevel != baseLogLevel) {
+			SetLogLevelValue(ini, logLevel);
+		} else {
+			ini.Delete("Log", "sLogLevel", true);
+		}
+
+		CustomSkills::Save(ini);
+
+		SaveConfig(ini, "NPC", NPC, NPCBase);
+		SaveConfig(ini, "Player", Player, PlayerBase);
+
+		SetOrDeleteKeywords(ini, "NPC", "sExcludeKeywords", NPC.excludeKeywords, NPCBase.excludeKeywords);
+		SetOrDeleteKeywords(ini, "NPC", "sIncludeKeywords", NPC.includeKeywords, NPCBase.includeKeywords);
+
+		// Nothing to write doesn't warrant creating the file.
+		std::error_code error;
+		if (!ini.IsEmpty() || std::filesystem::exists(kMenuIniPath, error)) {
+			SaveFile(ini, kMenuIniPath);
+		}
 	}
 
 	void Export() {
-		Write(true);
+		CSimpleIniA ini{};
+		ini.SetUnicode();
+		if (!MergeFile(ini, kMainIniPath)) {
+			logger::error("Failed to read {}, nothing is exported", kMainIniPath.string());
+			return;
+		}
+
+		SetLogLevelValue(ini, spdlog::default_logger()->level());
+		CustomSkills::Export(ini);
+
+		SaveConfig(ini, "NPC", NPC, NPCConfig::defaultConfig, true);
+		SaveConfig(ini, "Player", Player, PlayerConfig::defaultConfig, true);
+
+		SetOrDeleteKeywords(ini, "NPC", "sExcludeKeywords", NPC.excludeKeywords, NPCConfig::defaultConfig.excludeKeywords, true);
+		SetOrDeleteKeywords(ini, "NPC", "sIncludeKeywords", NPC.includeKeywords, NPCConfig::defaultConfig.includeKeywords, true);
+
+		SaveFile(ini, kMainIniPath);
+
+		// The exported file is one of those the menu's changes are compared against.
+		Load();
 	}
 
 	void ResetNPC() {
-		NPC = NPCConfig::defaultConfig;
+		NPC = NPCBase;
 		++currentID;
 		Save();
 	}
 
 	void ResetPlayer() {
-		Player = PlayerConfig::defaultConfig;
+		Player = PlayerBase;
 		++currentID;
 		Save();
+	}
+
+	void ResetAll() {
+		std::error_code error;
+		std::filesystem::remove(kMenuIniPath, error);
+		if (error) {
+			logger::error("Failed to delete {}: {}", kMenuIniPath.string(), error.message());
+		}
+		Load();
+
+		const auto log = spdlog::default_logger();
+		log->set_level(baseLogLevel);
+		log->flush_on(baseLogLevel);
 	}
 
 	void RemoveCustomSkill(SkillSource source) {
@@ -522,10 +626,14 @@ namespace NLA::Options
 		// Only the Player can scale with custom skills.
 		for (const AttackKind& kind : AttackKind::kAll) {
 			auto&       sources = (Player.*kind.config).skills;
+			auto&       base = (PlayerBase.*kind.config).skills;
 			const auto& defaults = (PlayerConfig::defaultConfig.*kind.config).skills;
 			for (const auto field : fields) {
+				if (base.*field == source) {
+					base.*field = defaults.*field;
+				}
 				if (sources.*field == source) {
-					sources.*field = defaults.*field;
+					sources.*field = base.*field;
 				}
 			}
 		}
@@ -627,20 +735,20 @@ namespace NLA::Options
 		return result;
 	}
 
-	PlayerConfig PlayerConfig::FromIni(CSimpleIniA& ini) {
-		return PlayerConfig{ Config::FromIni(ini, "Player", PlayerConfig::defaultConfig) };
+	PlayerConfig PlayerConfig::FromIni(CSimpleIniA& ini, const PlayerConfig& fallback) {
+		return PlayerConfig{ Config::FromIni(ini, "Player", fallback) };
 	}
 
-	NPCConfig NPCConfig::FromIni(CSimpleIniA& ini) {
-		NPCConfig result{ Config::FromIni(ini, "NPC", NPCConfig::defaultConfig) };
+	NPCConfig NPCConfig::FromIni(CSimpleIniA& ini, const NPCConfig& fallback) {
+		NPCConfig result{ Config::FromIni(ini, "NPC", fallback) };
 
-		// A key that is present but empty means "no keywords", whereas a missing one means the defaults.
-		const auto readKeywords = [&](const char* key, const std::vector<std::string>& fallback) {
+		// A key that is present but empty means "no keywords", whereas a missing one keeps the fallback.
+		const auto readKeywords = [&](const char* key, const std::vector<std::string>& keywords) {
 			const char* value = ini.GetValue("NPC", key, nullptr);
-			return value ? ParseKeywords(value) : fallback;
+			return value ? ParseKeywords(value) : keywords;
 		};
-		result.excludeKeywords = readKeywords("sExcludeKeywords", NPCConfig::defaultConfig.excludeKeywords);
-		result.includeKeywords = readKeywords("sIncludeKeywords", NPCConfig::defaultConfig.includeKeywords);
+		result.excludeKeywords = readKeywords("sExcludeKeywords", fallback.excludeKeywords);
+		result.includeKeywords = readKeywords("sIncludeKeywords", fallback.includeKeywords);
 		return result;
 	}
 

@@ -10,9 +10,9 @@ namespace NLA::Menu
 	{
 		PageContext ContextFor(bool isNPC) {
 			if (isNPC) {
-				return { Options::NPC, Options::NPCConfig::defaultConfig, true };
+				return { Options::NPC, Options::NPCBase, true };
 			}
-			return { Options::Player, Options::PlayerConfig::defaultConfig, false };
+			return { Options::Player, Options::PlayerBase, false };
 		}
 
 		/// Clicking the actor's own item shows its General page; "Actor/Page" paths nest under it.
@@ -61,8 +61,8 @@ namespace NLA::Menu
 				}
 			}
 			ShowTooltip(isNPC ?
-			                "Reset all NPC settings, including filters, to their defaults." :
-			                "Reset all Player settings to their defaults.");
+			                "Undo this menu's changes to NPC settings, including filters. Values set by other INIs stay." :
+			                "Undo this menu's changes to Player settings. Values set by other INIs stay.");
 		}
 		PopID();
 	}

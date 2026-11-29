@@ -14,7 +14,7 @@ namespace NLA::CustomSkills
 		std::string rawForm;
 
 		const RE::TESGlobal* global = nullptr;
-		/// Whether the slot holds a skill. A freed one keeps its name until it is reused, so that `Save` can delete its key.
+		/// Whether the slot holds a skill.
 		bool used = false;
 	};
 
@@ -55,10 +55,14 @@ namespace NLA::CustomSkills
 	/// How `global` is written in the INI. Empty if it can't be, which is the case for one that comes from no plugin.
 	std::string FormSpec(const RE::TESGlobal* global);
 
-	/// Replaces the declared skills with those of the INI.
-	void Load(CSimpleIniA& ini);
+	/// Replaces the declared skills with those of the INIs: `menu` adds to `base` and replaces its skills. An empty value removes one.
+	void Load(CSimpleIniA& base, CSimpleIniA& menu);
 
-	void Save(CSimpleIniA& ini);
+	/// Writes to the menu's INI how the declared skills differ from those of `base`.
+	void Save(CSimpleIniA& menu);
+
+	/// Writes all declared skills.
+	void Export(CSimpleIniA& ini);
 
 	/// Looks up the globals. Forms exist only from `kDataLoaded` on, and skills loaded before that are resolved here.
 	void Lookup();

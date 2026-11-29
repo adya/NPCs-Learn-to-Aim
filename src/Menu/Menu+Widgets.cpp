@@ -342,7 +342,7 @@ namespace NLA::Menu
 		// The button takes the two last slider columns.
 		TableSetColumnIndex(2);
 		const bool reset = Button("Reset to Defaults", ImVec2(TwoColumnsWidth(), 0));
-		ShowTooltip("Puts every setting of this page back to its default.");
+		ShowTooltip("Undoes this menu's changes to this page. Values set by other INIs stay.");
 		return reset;
 	}
 }
