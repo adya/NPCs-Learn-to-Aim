@@ -163,7 +163,7 @@ Heatmap for Scrolls
 
 [size=5][b]Skill Shots[/b][/size]
 
-Skillful NPC archers will occasionally try to land a skill shot on their target. By default, only Headshots are enabled. But if you have mods that handle hits to the arms or the legs, you can also enable Arm Shots or Leg Shots in the menu. NPCs will still favor Headshots, since they are easier to pull off. 
+Skillful NPC archers will occasionally try to land a skill shot on their target. By default, only Headshots are enabled. But if you have mods that handle hits to the arms or the legs (such as [url=https://www.nexusmods.com/skyrimspecialedition/mods/63863][b]Archery Locational Damage[/b][/url]), you can also enable Arm Shots or Leg Shots in the menu. NPCs will still favor Headshots, since they are easier to pull off. 
 
 Your chances of getting an arrow into a knee are low, but never zero.
 
