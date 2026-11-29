@@ -34,6 +34,7 @@ namespace NLA::Menu
 	void RenderConcentrationStavesPage(const PageContext& ctx);
 	void RenderScrollsPage(const PageContext& ctx);
 	void RenderGeneralSectionPage();
+	void RenderCustomSkillsPage();
 
 	// ---- Widgets ----
 
@@ -133,9 +134,9 @@ namespace NLA::Menu
 
 	/// Two rows for the skill a part scales with. The first is the "Skill Mult" header, and the second has a checkbox with "Scale with" in the label
 	/// column, the skill drop-down across the next two columns and the skill multiplier in the third. With no `enabled` the part has no switch of its own.
-	/// `source` null means the skill is fixed (Archery), as it is for bows and crossbows; only the magic kinds can pick. `subject` is what the skill
-	/// scales, as the tooltip names it.
-	void ScaleRows(const char* id, bool* enabled, const char* enabledTooltip, Options::SkillSource* source, const char* subject, float& skillMultiplier, const char* multiplierTooltip);
+	/// `source` null means the skill is fixed (Archery), as it is for bows and crossbows; only the magic kinds can pick. `custom` also offers the
+	/// custom skills, which are the Player's. `subject` is what the skill scales, as the tooltip names it.
+	void ScaleRows(const char* id, bool* enabled, const char* enabledTooltip, Options::SkillSource* source, bool custom, const char* subject, float& skillMultiplier, const char* multiplierTooltip);
 
 	// ---- Attack kind parts ----
 	// Each part renders its own rows.

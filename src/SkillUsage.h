@@ -1,12 +1,13 @@
 #pragma once
 
 #include "Options.h"
+#include "SkillLevel.h"
 
 namespace NLA
 {
 	struct SkillUsage : Options::SkillBasedValue
 	{
-		RE::ActorValue             skill{ RE::ActorValue::kNone };
+		SkillLevel                 skill{};
 		const Options::AttackKind* kind{ nullptr };
 
 		Options::Bounds bounds{};
@@ -25,15 +26,15 @@ namespace NLA
 		// When picking a skill failed either due to combination of options or invalid input,
 		// we return false to indicate that there is no SkillUsage involved in the shot :)
 		operator bool() const {
-			return skill != RE::ActorValue::kNone;
+			return skill;
 		}
 
 		float SkillFactor(RE::Actor* actor) const;
 
 		float Skill(RE::Actor* actor) const {
-			if (!actor || skill == RE::ActorValue::kNone)
+			if (!actor)
 				return 0.0f;
-			return actor->AsActorValueOwner()->GetActorValue(skill);
+			return skill.Of(actor);
 		}
 
 		float EffectiveSkill(RE::Actor* actor) const {
@@ -48,10 +49,6 @@ namespace NLA
 	/// The live path goes through `SkillUsage`, which also handles a missing actor or skill.
 	namespace Details
 	{
-		/// The skill that a `source` stands for. `spell` is null for weapons, and also when no particular spell is at hand (the menu preview): magic
-		/// (`magic`) then falls back to the caster's best school, like a spell that has none.
-		RE::ActorValue SkillForSource(Options::SkillSource source, const RE::MagicItem* spell, bool magic, RE::Actor* caster);
-
 		/// The value of a skill-scaled option at the given effective skill (the skill times the option's skill multiplier).
 		float SkillFactorFor(const Options::Bounds& bounds, float effectiveSkill);
 

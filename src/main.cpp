@@ -1,4 +1,5 @@
 #include "AimDebug.h"
+#include "CustomSkills.h"
 #include "Hooks.h"
 #include "Menu/Menu.h"
 #include "Options.h"
@@ -14,6 +15,7 @@ void MessageHandler(SKSE::MessagingInterface::Message* a_message) {
 #endif
 		break;
 	case SKSE::MessagingInterface::kDataLoaded:
+		NLA::CustomSkills::Lookup();
 		NLA::ListenForEvents();
 		break;
 	case SKSE::MessagingInterface::kPreLoadGame:
@@ -27,7 +29,7 @@ void MessageHandler(SKSE::MessagingInterface::Message* a_message) {
 
 SKSE_EXPORT constinit auto SKSEPlugin_Version = []() {
 	SKSE::PluginVersionData v;
-	v.PluginVersion(Version::MAJOR);
+	v.PluginVersion({ Version::MAJOR, Version::MINOR, Version::PATCH });
 	v.PluginName(Version::PROJECT.data());
 	v.AuthorName("sasnikol");
 	v.UsesAddressLibrary();

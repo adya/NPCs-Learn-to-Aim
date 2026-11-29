@@ -30,6 +30,7 @@ namespace NLA::Options
 		/// The Archery skill. The default for bows and crossbows, but any kind can use it.
 		kArchery,
 
+		/// The number of built-in sources. Values past it are the custom skills, see `CustomSkills`.
 		kTotal
 	};
 
@@ -295,8 +296,8 @@ namespace NLA::Options
 				return result;
 			}
 
-			/// `retarget` and `skillShot` say whether the kind has them.
-			static SkillSources FromIni(CSimpleIniA& ini, const char* section, const Keys::SkillSources& keys, const SkillSources& defaults, bool retarget, bool skillShot);
+			/// `retarget` and `skillShot` say whether the kind has them, and `custom` whether it may scale with custom skills.
+			static SkillSources FromIni(CSimpleIniA& ini, const char* section, const Keys::SkillSources& keys, const SkillSources& defaults, bool retarget, bool skillShot, bool custom);
 		};
 
 		/// A multiplier that shapes the shot and grows better with skill: the widest spread (Accuracy), the focus of the spread (Precision) or the
@@ -444,7 +445,7 @@ namespace NLA::Options
 	{
 		const char* name;
 
-		Config::Attack Config::* config;
+		Config::Attack Config::*config;
 
 		/// Whether the kind is a concentration spell/staff, as opposed to its fire-and-forget counterpart.
 		bool concentration;
@@ -629,6 +630,9 @@ namespace NLA::Options
 
 	void ResetNPC();
 	void ResetPlayer();
+
+	/// Forgets a custom skill, putting everything that scales with it back to its default skill, and saves.
+	void RemoveCustomSkill(SkillSource source);
 
 	/// An incremental identifier that can be used to track when Options are reloaded.
 	inline unsigned int currentID = 0;

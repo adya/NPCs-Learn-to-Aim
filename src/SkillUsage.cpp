@@ -5,7 +5,7 @@ namespace NLA
 {
 	namespace
 	{
-		RE::ActorValue SkillFor(const Options::AttackKind& kind, const RE::MagicItem* spell, RE::Actor* caster, SkillUsageContext context);
+		SkillLevel SkillFor(const Options::AttackKind& kind, const RE::MagicItem* spell, RE::Actor* caster, SkillUsageContext context);
 
 		float BlindnessOf(RE::Actor* actor) {
 			return std::clamp(actor->AsActorValueOwner()->GetActorValue(RE::ActorValue::kBlindness), 0.0f, 1.0f);
@@ -65,67 +65,37 @@ namespace NLA
 
 	namespace
 	{
-		RE::ActorValue HighestMagicSkill(RE::Actor* actor) {
-			std::array<RE::ActorValue, 5> properties = { RE::ActorValue::kAlteration, RE::ActorValue::kConjuration, RE::ActorValue::kDestruction, RE::ActorValue::kIllusion, RE::ActorValue::kRestoration };
-
-			return *std::ranges::max_element(properties, [&actor](RE::ActorValue a, RE::ActorValue b) {
-				return actor->AsActorValueOwner()->GetActorValue(a) < actor->AsActorValueOwner()->GetActorValue(b);
-			});
-		}
-
 		/// `spell` is null for weapons.
-		RE::ActorValue SkillFor(const Options::AttackKind& kind, const RE::MagicItem* spell, RE::Actor* caster, SkillUsageContext context) {
-			const auto& sources = (Options::For(caster).*kind.config).skills;
+		SkillLevel SkillFor(const Options::AttackKind& kind, const RE::MagicItem* spell, RE::Actor* caster, SkillUsageContext context) {
+			using Sources = Options::Config::SkillSources;
 
-			Options::SkillSource source;
+			Options::SkillSource Sources::*field;
 			switch (context) {
 			case kChargeTime:
-				source = sources.speed;
+				field = &Sources::speed;
 				break;
 			case kRange:
-				source = sources.range;
+				field = &Sources::range;
 				break;
 			case kAccuracy:
-				source = sources.accuracy;
+				field = &Sources::accuracy;
 				break;
 			case kPrecision:
-				source = sources.precision;
+				field = &Sources::precision;
 				break;
 			case kRetarget:
-				source = sources.retarget;
+				field = &Sources::retarget;
 				break;
 			default:
-				source = sources.skillShot;
+				field = &Sources::skillShot;
 				break;
 			}
 
-			return Details::SkillForSource(source, spell, kind.magic, caster);
-		}
-	}
+			const auto source = (Options::For(caster).*kind.config).skills.*field;
+			// Only the Player's config can name custom skills, so the Player's default is the one to fall back to.
+			const auto fallback = (Options::PlayerConfig::defaultConfig.*kind.config).skills.*field;
 
-	RE::ActorValue Details::SkillForSource(Options::SkillSource source, const RE::MagicItem* spell, bool magic, RE::Actor* caster) {
-		switch (source) {
-		case Options::SkillSource::kEnchanting:
-			return RE::ActorValue::kEnchanting;
-		case Options::SkillSource::kArchery:
-			return RE::ActorValue::kArchery;
-		case Options::SkillSource::kHighest:
-			return HighestMagicSkill(caster);
-		default:
-			if (!spell) {
-				// A weapon has no magic school. Without a spell to take it from, magic aims by the caster's best school.
-				return magic ? HighestMagicSkill(caster) : RE::ActorValue::kArchery;
-			}
-
-			if (auto effect = spell->GetCostliestEffectItem(); effect) {
-				if (auto base = effect->baseEffect; base) {
-					if (auto skill = base->GetMagickSkill(); skill != RE::ActorValue::kNone) {
-						return skill;
-					}
-				}
-			}
-			// Spells without a magic school still aim by the caster's best school.
-			return HighestMagicSkill(caster);
+			return SkillLevel::For(source, fallback, spell, kind.magic, caster);
 		}
 	}
 
@@ -216,7 +186,7 @@ namespace NLA
 	}
 
 	float SkillUsage::SkillFactor(RE::Actor* actor) const {
-		if (!actor || skill == RE::ActorValue::kNone)
+		if (!actor || !skill)
 			return 1.0f;
 
 		return Details::BlindedFactor(context, Details::SkillFactorFor(bounds, EffectiveSkill(actor)), blindnessMultiplier, BlindnessOf(actor));

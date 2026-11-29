@@ -1,0 +1,65 @@
+#pragma once
+
+#include "Options.h"
+
+namespace NLA::CustomSkills
+{
+	inline constexpr std::size_t kCapacity = 32;
+	inline constexpr std::size_t kMaxNameLength = 32;
+
+	struct Skill
+	{
+		std::string name;
+
+		std::string rawForm;
+
+		const RE::TESGlobal* global = nullptr;
+		/// Whether the slot holds a skill. A freed one keeps its name until it is reused, so that `Save` can delete its key.
+		bool used = false;
+	};
+
+	bool IsCustom(Options::SkillSource source);
+
+	/// Null if `source` isn't a custom skill that is declared.
+	const Skill* Find(Options::SkillSource source);
+
+	std::optional<Options::SkillSource> FindByName(std::string_view name);
+
+	/// The declared skills, in the order of their slots.
+	std::vector<Options::SkillSource> All();
+
+	/// Why a skill can't be added under a name.
+	enum class NameError : std::uint8_t
+	{
+		kNone,
+		kEmpty,
+		/// Longer than `kMaxNameLength`.
+		kTooLong,
+		/// Has one of `= [ ] ; # %`, or starts or ends with a space.
+		kInvalidCharacters,
+		/// The name of a built-in skill source.
+		kReserved,
+		kDuplicate,
+		/// All `kCapacity` slots are taken.
+		kFull
+	};
+
+	NameError ValidateName(std::string_view name);
+
+	/// Declares a skill. Does nothing unless `ValidateName(name)` is `kNone`.
+	void Add(std::string_view name, std::string_view form);
+
+	/// Only forgets the skill: whatever scales with it must be changed first, see `Options::RemoveCustomSkill`.
+	void Remove(Options::SkillSource source);
+
+	/// How `global` is written in the INI. Empty if it can't be, which is the case for one that comes from no plugin.
+	std::string FormSpec(const RE::TESGlobal* global);
+
+	/// Replaces the declared skills with those of the INI.
+	void Load(CSimpleIniA& ini);
+
+	void Save(CSimpleIniA& ini);
+
+	/// Looks up the globals. Forms exist only from `kDataLoaded` on, and skills loaded before that are resolved here.
+	void Lookup();
+}

@@ -1,3 +1,4 @@
+#include "CustomSkills.h"
 #include "Menu+Internal.h"
 #include <SKSEMCP/SKSEMenuFramework.hpp>
 
@@ -226,7 +227,7 @@ namespace NLA::Menu
 		FieldColumn(third);
 	}
 
-	void ScaleRows(const char* id, bool* enabled, const char* enabledTooltip, Options::SkillSource* source, const char* subject, float& skillMultiplier, const char* multiplierTooltip) {
+	void ScaleRows(const char* id, bool* enabled, const char* enabledTooltip, Options::SkillSource* source, bool custom, const char* subject, float& skillMultiplier, const char* multiplierTooltip) {
 		const bool on = !enabled || *enabled;
 
 		// Says what the current choice does, so it stays true after the value changes.
@@ -235,6 +236,10 @@ namespace NLA::Menu
 				return fmt::format("{} is unaffected by skill.", subject);
 			}
 			if (source) {
+				if (const auto* skill = CustomSkills::Find(*source)) {
+					return skill->global ? fmt::format("{} scales with {} skill.", subject, skill->name) :
+					                       fmt::format("{} should scale with {}, but its global isn't loaded, so the default skill is used.", subject, skill->name);
+				}
 				return fmt::format("{} scales with {}.", subject, kSkillSourceDescriptions[std::min(static_cast<std::size_t>(*source), kSkillSourceDescriptions.size() - 1)]);
 			}
 			return fmt::format("{} scales with Archery skill.", subject);
@@ -263,9 +268,23 @@ namespace NLA::Menu
 		TableNextColumn();
 		if (source) {
 			SetNextItemWidth(TwoColumnsWidth());
-			int current = std::min(static_cast<int>(*source), static_cast<int>(kSkillSourceLabels.size()) - 1);
-			if (Combo(fmt::format("##{}Skill", id).c_str(), &current, kSkillSourceLabels.data(), static_cast<int>(kSkillSourceLabels.size()))) {
-				*source = static_cast<Options::SkillSource>(current);
+			// The built-in skills, then the custom ones. `values` says which source each item stands for.
+			std::vector<const char*>          labels(kSkillSourceLabels.begin(), kSkillSourceLabels.end());
+			std::vector<Options::SkillSource> values;
+			for (std::size_t i = 0; i < kSkillSourceLabels.size(); ++i) {
+				values.push_back(static_cast<Options::SkillSource>(i));
+			}
+			if (custom) {
+				for (const auto value : CustomSkills::All()) {
+					labels.push_back(CustomSkills::Find(value)->name.c_str());
+					values.push_back(value);
+				}
+			}
+
+			const auto selected = std::ranges::find(values, *source);
+			int        current = selected != values.end() ? static_cast<int>(selected - values.begin()) : static_cast<int>(kSkillSourceLabels.size()) - 1;
+			if (Combo(fmt::format("##{}Skill", id).c_str(), &current, labels.data(), static_cast<int>(labels.size()))) {
+				*source = values[current];
 				Options::Save();
 			}
 			ShowTooltip(describe().c_str());

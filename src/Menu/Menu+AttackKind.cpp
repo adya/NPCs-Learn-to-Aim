@@ -15,7 +15,7 @@ namespace NLA::Menu
 		constexpr const char* kBlindMultHeader = "Blind Mult";
 
 		/// What the skill picks for `part`: null for a weapon, whose skill is fixed (Archery). Only the magic kinds choose.
-		Options::SkillSource* SourceFor(const KindContext& kind, Options::SkillSource Config::SkillSources::* field) {
+		Options::SkillSource* SourceFor(const KindContext& kind, Options::SkillSource Config::SkillSources::*field) {
 			return kind.info.magic ? &(kind.cfg.skills.*field) : nullptr;
 		}
 
@@ -31,7 +31,7 @@ namespace NLA::Menu
 		}
 		auto& skillShot = kind.cfg.skillShot;
 
-		ScaleRows("SkillShot", &skillShot.enabled, tooltip, SourceFor(kind, &Config::SkillSources::skillShot), "The skill shot chance", skillShot.skillMultiplier, SkillMultiplierTooltip("the skill shot chance").c_str());
+		ScaleRows("SkillShot", &skillShot.enabled, tooltip, SourceFor(kind, &Config::SkillSources::skillShot), !kind.page.isNPC, "The skill shot chance", skillShot.skillMultiplier, SkillMultiplierTooltip("the skill shot chance").c_str());
 
 		DisabledIf off{ !skillShot.enabled };
 		HeaderRow(kAtZeroSkillHeader, kAtMaxSkillHeader);
@@ -46,7 +46,7 @@ namespace NLA::Menu
 		}
 		auto& range = kind.cfg.range;
 
-		ScaleRows("Range", &range.enabled, nullptr, SourceFor(kind, &Config::SkillSources::range), group ? group : "Range", range.skillMultiplier, SkillMultiplierTooltip("how far the spell reaches").c_str());
+		ScaleRows("Range", &range.enabled, nullptr, SourceFor(kind, &Config::SkillSources::range), !kind.page.isNPC, group ? group : "Range", range.skillMultiplier, SkillMultiplierTooltip("how far the spell reaches").c_str());
 
 		DisabledIf off{ !range.enabled };
 		HeaderRow(kAtZeroSkillHeader, kAtMaxSkillHeader);
@@ -59,7 +59,7 @@ namespace NLA::Menu
 		}
 		auto& speed = kind.cfg.speed;
 
-		ScaleRows("Speed", &speed.enabled, nullptr, SourceFor(kind, &Config::SkillSources::speed), group ? group : "Speed", speed.skillMultiplier, SkillMultiplierTooltip("the speed").c_str());
+		ScaleRows("Speed", &speed.enabled, nullptr, SourceFor(kind, &Config::SkillSources::speed), !kind.page.isNPC, group ? group : "Speed", speed.skillMultiplier, SkillMultiplierTooltip("the speed").c_str());
 
 		DisabledIf off{ !speed.enabled };
 		HeaderRow(kAtZeroSkillHeader, kAtMaxSkillHeader);
@@ -137,7 +137,7 @@ namespace NLA::Menu
 
 				if (sections.Section("Accuracy")) {
 					// Its own switch is the aim itself: without Accuracy aim is perfect, and Precision, Retargeting, Steadying and Fatigue have nothing to act on.
-					ScaleRows("Accuracy", &attack.aiming, "Accuracy is how far a shot can miss the aim. Off, aim is perfect, and Precision, Retargeting, Steadying and Fatigue have nothing left to change.", SourceFor(context, &Config::SkillSources::accuracy), "Accuracy", attack.accuracy.skillMultiplier, kind.accuracyTooltip);
+					ScaleRows("Accuracy", &attack.aiming, "Accuracy is how far a shot can miss the aim. Off, aim is perfect, and Precision, Retargeting, Steadying and Fatigue have nothing left to change.", SourceFor(context, &Config::SkillSources::accuracy), !context.page.isNPC, "Accuracy", attack.accuracy.skillMultiplier, kind.accuracyTooltip);
 
 					DisabledIf off{ !attack.aiming };
 					HeaderRow(kAtZeroSkillHeader, kAtMaxSkillHeader, kBlindMultHeader);
@@ -146,7 +146,7 @@ namespace NLA::Menu
 
 				if (sections.Section("Precision")) {
 					DisabledIf noAccuracy{ !attack.aiming };
-					ScaleRows("Precision", &attack.precision.enabled, beam ? "Precision shapes how the beam's wander is spread within the wander area. Off, it spreads evenly." : "Precision shapes how shots are spread within the miss area. Off, they spread evenly.", SourceFor(context, &Config::SkillSources::precision), "Precision", attack.precision.skillMultiplier, kind.precisionTooltip);
+					ScaleRows("Precision", &attack.precision.enabled, beam ? "Precision shapes how the beam's wander is spread within the wander area. Off, it spreads evenly." : "Precision shapes how shots are spread within the miss area. Off, they spread evenly.", SourceFor(context, &Config::SkillSources::precision), !context.page.isNPC, "Precision", attack.precision.skillMultiplier, kind.precisionTooltip);
 
 					DisabledIf        off{ !attack.precision.enabled };
 					const char* const zero = beam ? "Precision at 0 skill. 0.50 spreads the wander evenly, higher keeps the beam near the aim, lower pushes it to the edge." : "Precision at 0 skill. 0.50 spreads shots evenly, higher bunches them near the aim, lower pushes them to the edge.";
@@ -157,7 +157,7 @@ namespace NLA::Menu
 
 				if (beam && sections.Section("Retargeting")) {
 					DisabledIf noAccuracy{ !attack.aiming };
-					ScaleRows("Retarget", &attack.retarget.enabled, "Retargeting limits how far the beam can move in one step. Off, it can jump anywhere in the wander area.", SourceFor(context, &Config::SkillSources::retarget), "Retargeting", attack.retarget.skillMultiplier, "How strongly skill limits the beam's steps. Higher means smaller steps.");
+					ScaleRows("Retarget", &attack.retarget.enabled, "Retargeting limits how far the beam can move in one step. Off, it can jump anywhere in the wander area.", SourceFor(context, &Config::SkillSources::retarget), !context.page.isNPC, "Retargeting", attack.retarget.skillMultiplier, "How strongly skill limits the beam's steps. Higher means smaller steps.");
 
 					DisabledIf off{ !attack.retarget.enabled };
 					HeaderRow(kAtZeroSkillHeader, kAtMaxSkillHeader, kBlindMultHeader);

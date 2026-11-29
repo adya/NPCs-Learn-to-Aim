@@ -674,14 +674,14 @@ namespace NLA::Menu
 			constexpr float pinch = 0.17f;
 			const float     k = radius * pinch;
 			const ImVec2    star[] = {
-				{ center.x, center.y - radius },
-				{ center.x + k, center.y - k },
-				{ center.x + radius, center.y },
-				{ center.x + k, center.y + k },
-				{ center.x, center.y + radius },
-				{ center.x - k, center.y + k },
-				{ center.x - radius, center.y },
-				{ center.x - k, center.y - k },
+				   { center.x, center.y - radius },
+				   { center.x + k, center.y - k },
+				   { center.x + radius, center.y },
+				   { center.x + k, center.y + k },
+				   { center.x, center.y + radius },
+				   { center.x - k, center.y + k },
+				   { center.x - radius, center.y },
+				   { center.x - k, center.y - k },
 			};
 			AddPolyline(drawList, star, 8, IM_COL32(0, 0, 0, 220), ImDrawFlags_Closed, 3.5f);
 			AddPolyline(drawList, star, 8, IM_COL32(214, 214, 204, 255), ImDrawFlags_Closed, 1.6f);
@@ -735,9 +735,12 @@ namespace NLA::Menu
 			return;
 		}
 
-		const auto        skillValue = Details::SkillForSource(attack.skills.accuracy, nullptr, info.magic, actor);
-		const char* const skillName = RE::ActorValueList::GetActorValueName(skillValue);
-		const float       actorSkill = actor->AsActorValueOwner()->GetActorValue(skillValue);
+		// The Player's defaults, for a custom skill whose global isn't loaded (only the Player has those).
+		const auto&       fallbacks = (Options::PlayerConfig::defaultConfig.*info.config).skills;
+		const auto        accuracySkill = SkillLevel::For(attack.skills.accuracy, fallbacks.accuracy, nullptr, info.magic, actor);
+		const auto        skillValue = accuracySkill.ActorValue();
+		const auto        skillName = accuracySkill.Name();
+		const float       actorSkill = accuracySkill.Of(actor);
 		const auto        attribute = info.magic ? RE::ActorValue::kMagicka : RE::ActorValue::kStamina;
 		const float       actorMaxAttribute = actor->GetActorValueMax(attribute);
 		const char* const name = actor->GetDisplayFullName();
@@ -752,7 +755,7 @@ namespace NLA::Menu
 		const float leftWidth = std::max(200.0f, UsableWidth() - kReferenceSide - spacing);
 
 		// The skill is named after what it is for this kind (Archery, Destruction, Enchanting...), and tinted like it: red for the warrior's, blue for magic, violet for enchanting.
-		const std::string skillFormat = fmt::format("{} %.0f", skillName && *skillName ? skillName : "Skill");
+		const std::string skillFormat = fmt::format("{} %.0f", !skillName.empty() ? skillName : "Skill");
 		const std::string attributeFormat = info.magic ? "Max Magicka %.0f" : "Max Stamina %.0f";
 		const Tint&       skillTint = skillValue == RE::ActorValue::kArchery ? kRedTint : skillValue == RE::ActorValue::kEnchanting ? kVioletTint :
 		                                                                                                                              kBlueTint;
@@ -858,13 +861,13 @@ namespace NLA::Menu
 		preview.holdSeconds = preview.holding ? preview.holdSeconds + dt : 0.0f;
 
 		// Each part scales with its own skill. The Simulated tab has one skill slider, which they all follow.
-		const auto skillOf = [&](Options::SkillSource source) {
-			return shared.simulated ? preview.skill : actor->AsActorValueOwner()->GetActorValue(Details::SkillForSource(source, nullptr, info.magic, actor));
+		const auto skillOf = [&](Options::SkillSource source, Options::SkillSource fallback) {
+			return shared.simulated ? preview.skill : SkillLevel::For(source, fallback, nullptr, info.magic, actor).Of(actor);
 		};
 		const float maxAttribute = shared.simulated ? preview.maxAttribute : actorMaxAttribute;
-		const float effectiveAccuracy = skillOf(attack.skills.accuracy) * attack.accuracy.skillMultiplier;
-		const float effectivePrecision = skillOf(attack.skills.precision) * attack.precision.skillMultiplier;
-		const float effectiveRetarget = skillOf(attack.skills.retarget) * attack.retarget.skillMultiplier;
+		const float effectiveAccuracy = skillOf(attack.skills.accuracy, fallbacks.accuracy) * attack.accuracy.skillMultiplier;
+		const float effectivePrecision = skillOf(attack.skills.precision, fallbacks.precision) * attack.precision.skillMultiplier;
+		const float effectiveRetarget = skillOf(attack.skills.retarget, fallbacks.retarget) * attack.retarget.skillMultiplier;
 
 		const float maxSpread = attack.Aims() ? Details::MaxSpreadFor(Details::SkillFactorFor(attack.accuracy.bounds, effectiveAccuracy)) : 0.0f;
 		const float focus = attack.Aims() && attack.precision.enabled ? Details::SkillFactorFor(attack.precision.bounds, effectivePrecision) : 0.5f;

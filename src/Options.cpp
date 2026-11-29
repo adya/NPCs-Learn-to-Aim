@@ -1,5 +1,6 @@
 #include "Options.h"
 #include "CLIBUtil/string.hpp"
+#include "CustomSkills.h"
 #include "Helpers.h"
 #include <fmt/ranges.h>
 
@@ -93,6 +94,9 @@ namespace NLA::Options
 		static_assert(kSkillSourceNames.size() == static_cast<std::size_t>(SkillSource::kTotal));
 
 		const char* SkillSourceName(SkillSource source) {
+			if (const auto* custom = CustomSkills::Find(source)) {
+				return custom->name.c_str();
+			}
 			return kSkillSourceNames[std::min<std::size_t>(static_cast<std::size_t>(source), kSkillSourceNames.size() - 1)];
 		}
 
@@ -205,9 +209,13 @@ namespace NLA::Options
 		}
 
 		std::string SourceName(const AttackKind& kind, SkillSource source) {
+			if (const auto* custom = CustomSkills::Find(source)) {
+				return custom->name;
+			}
+
 			switch (source) {
 			case SkillSource::kSpellSkill:
-				// Weapons have no magic school, see `SkillForSource`.
+				// Weapons have no magic school, see `SkillLevel::For`.
 				return kind.magic ? "School" : "Archery";
 			case SkillSource::kHighest:
 				return "Highest";
@@ -393,6 +401,8 @@ namespace NLA::Options
 				ini.Delete("Log", "sLogLevel", true);
 			}
 
+			CustomSkills::Save(ini);
+
 			SaveConfig(ini, "NPC", NPC, NPCConfig::defaultConfig, writeDefaults);
 			SaveConfig(ini, "Player", Player, PlayerConfig::defaultConfig, writeDefaults);
 
@@ -459,6 +469,8 @@ namespace NLA::Options
 		CSimpleIniA ini{};
 		ini.SetUnicode();
 		if (ini.LoadFile(kIniPath.string().c_str()) >= 0) {
+			// First, as the skill sources refer to them by name.
+			CustomSkills::Load(ini);
 			NPC = NPCConfig::FromIni(ini);
 			Player = PlayerConfig::FromIni(ini);
 		} else {
@@ -503,6 +515,26 @@ namespace NLA::Options
 		Save();
 	}
 
+	void RemoveCustomSkill(SkillSource source) {
+		using Sources = Config::SkillSources;
+		constexpr std::array fields{ &Sources::accuracy, &Sources::precision, &Sources::retarget, &Sources::skillShot, &Sources::speed, &Sources::range };
+
+		// Only the Player can scale with custom skills.
+		for (const AttackKind& kind : AttackKind::kAll) {
+			auto&       sources = (Player.*kind.config).skills;
+			const auto& defaults = (PlayerConfig::defaultConfig.*kind.config).skills;
+			for (const auto field : fields) {
+				if (sources.*field == source) {
+					sources.*field = defaults.*field;
+				}
+			}
+		}
+
+		CustomSkills::Remove(source);
+		++currentID;
+		Save();
+	}
+
 	bool ShouldLearn(RE::Actor* a_actor) {
 		if (!a_actor) {
 			return false;
@@ -525,7 +557,7 @@ namespace NLA::Options
 
 		const auto* race = a_actor->GetRace();
 		const auto  hasAny = [&](const std::vector<std::string>& keywords) {
-			return a_actor->HasAnyKeywordByEditorID(keywords) || (race && race->HasAnyKeywordByEditorID(keywords));
+            return a_actor->HasAnyKeywordByEditorID(keywords) || (race && race->HasAnyKeywordByEditorID(keywords));
 		};
 
 		// An empty include list means no filtering: HasAnyKeywordByEditorID would never match it.
@@ -571,7 +603,9 @@ namespace NLA::Options
 				WarnUnsupported(ini, a_section, std::array{ keys.retargetBlindness }, "only concentration spells and staves support retargeting");
 			}
 
-			attack.skills = SkillSources::FromIni(ini, a_section, keys.skills, attack.skills, kind.concentration, defaultAttack.skillShot != Config::Scaling::kNone);
+			// A custom skill has one level, the Player's, and bows and crossbows are fixed to Archery. Skill shots mean the section is the NPCs'.
+			const bool custom = kind.magic && !SupportsSkillShots(defaults);
+			attack.skills = SkillSources::FromIni(ini, a_section, keys.skills, attack.skills, kind.concentration, defaultAttack.skillShot != Config::Scaling::kNone, custom);
 
 			if (kind.range) {
 				attack.range = Scaling::FromIni(ini, a_section, keys.range, attack.range, Limits::kRangeMultiplier);
@@ -610,7 +644,7 @@ namespace NLA::Options
 		return result;
 	}
 
-	Config::SkillSources Config::SkillSources::FromIni(CSimpleIniA& ini, const char* a_section, const Keys::SkillSources& keys, const SkillSources& defaults, bool retarget, bool skillShot) {
+	Config::SkillSources Config::SkillSources::FromIni(CSimpleIniA& ini, const char* a_section, const Keys::SkillSources& keys, const SkillSources& defaults, bool retarget, bool skillShot, bool custom) {
 		const auto read = [&](const Key& key, SkillSource fallback) {
 			const char* value = ini.GetValue(a_section, key.c_str(), nullptr);
 			if (!value) {
@@ -620,6 +654,13 @@ namespace NLA::Options
 				if (clib_util::string::iequals(value, kSkillSourceNames[i])) {
 					return static_cast<SkillSource>(i);
 				}
+			}
+			if (const auto source = CustomSkills::FindByName(value)) {
+				if (custom) {
+					return *source;
+				}
+				logger::warn("[{}] {} can't use the custom skill '{}', only the Player's magic can. Using the default", a_section, key.c_str(), value);
+				return fallback;
 			}
 			logger::warn("Unknown skill source '{}' for {}, using the default", value, key.c_str());
 			return fallback;
