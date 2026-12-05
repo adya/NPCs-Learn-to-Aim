@@ -7,8 +7,6 @@ While working on a major update of [url=https://www.nexusmods.com/skyrimspeciale
 [center][i]I feel like the name might be a bit deceptive in this regard :)
 I created this mod as part of [b]NPCs Learn[/b] series, so I really wanted to preserve the name, but at the same time the emerged opportunity to support Player's aim was too tempting and I couldn't discard it.[/i][/center]
 [/quote]
-
-
 [size=5][b]Overview[/b][/size]
 
 [b]NPCs Learn to Aim[/b] (NLA) is an SKSE mod that refines existing Vanilla mechanic for NPC archers, even letting skillful ones attempt skill shots, while also expanding it to mages and the Player. NPCs will have notable differences in their ranged combat depending on their level in corresponding skills. This enables a few new tactics where you could debuff NPC's aiming skill (like [i]Archery[/i]) and decreasing their threat, by making their aim worse and ranged combat less effective.
@@ -23,7 +21,6 @@ It also makes each ranged specialization mechanic feel more unique:
 [*][color=#b4a7d6][b]Concentration Staves[/b][/color] follow the same idea; they provide notably better range and a steadier beam, without fatiguing the mage.[/*]
 [*][color=#6fa8dc][b]Scrolls[/b][/color] are essentially premade spells without all the downsides of poor spellcrafting and with arcane self-correcting projectiles, so that caster's skill is not required for accurate aim. The downside of removing any input of the caster is that you can't really improve scrolls performance much.[/*]
 [/list]
-
 The mod comes with a very detailed Menu (powered by [url=https://www.nexusmods.com/skyrimspecialedition/mods/120352]SKSE Menu Framework[/url]) configuration where you can disable or enable aiming for individual ranged specializations as well as tweak how much skill affects the accuracy and other aspects of the mod. See [b]Customization[/b] section for details.
 
 [b]NPCs Learn to Aim[/b] defines the following properties of a range attack:
@@ -39,7 +36,6 @@ The mod comes with a very detailed Menu (powered by [url=https://www.nexusmods.c
 [*][color=#76a5af][b]Fatigue[/b][/color] - holding fully drawn bow or concentrated spell for too long fatigues your muscles or mind, destabilizing your aim. Your [i]Stamina[/i] and [i]Magicka[/i] pools determine how long you can last before fatigue kicks in.[/*]
 [*][color=#ffffff][b]Blindness[/b][/color] - a cool feature initially suggested by [url=https://www.nexusmods.com/skyrimspecialedition/users/2148728]po3[/url] 🙂 NPCs that are blind will have a severe debuff on aiming, so they'll need to have much higher skill to compensate. Albeit there are not many blind NPCs, especially archers (hopefully some other mods make use of blindness effect). Weapons and spells affected by blindness differently, for example scrolls are indifferent to caster's blindness, because of their self-correction.[/*]
 [/list]
-
 So, without further ado, let's see how the above tools are combined to make each ranged attack unique.
 
 
@@ -167,6 +163,11 @@ Skillful NPC archers will occasionally try to land a skill shot on their target.
 
 Your chances of getting an arrow into a knee are low, but never zero.
 
+[size=5][color=#ffd966][b]Legendary Skills[/b][/color][/size]
+
+Making a skill Legendary resets its level, but your character doesn't forget a lifetime of practice. Each time the [b]Player[/b] makes a skill Legendary, [b]NLA [/b]treats it as [b]30 levels higher[/b], so your aim doesn't fall back to [i]Novice[/i].
+
+You can change this bonus in the menu. It also works with custom skills that keep count of their Legendary resets.
 
 [size=5][b]Customization[/b][/size]
 
@@ -174,22 +175,16 @@ First of all, [b]NPCs Learn to Aim[/b] is built (and balanced) around Vanilla ga
 [list]
 [*][b]fBowNPCSpreadAngle[/b] [i][size=1][color=#b6b6b6](default: [b]4[/b])[/color][/size][/i] - the maximum angle (in degrees) of projectiles deflection upon firing. The aiming model produces a multiplier for this setting to determine where a projectile will go. Decreasing it will reduce projectiles spread. A value of [b]0[/b] guarantees perfect shots at aiming point.[/*]
 [/list]
-
-You can customize just about any aspect of the mod in the menu or the old-fashioned way - by editing INI files.
-
-Options are read from [i]Data/SKSE/Plugins/NPCsLearnToAim.ini[/i] first, and then from any number of [i].ini[/i] files placed under [i]Data/SKSE/Plugins/NPCsLearnToAim/[/i], in alphabetical order. A file read later overrides the same options of those read before it. Changes made in the menu are kept apart in [i]NPCsLearnToAim_Menu.ini[/i] inside that folder: it is read last, and your other INIs are left untouched (except by Export).
+You can customize just about any aspect of the mod in the menu or the old-fashioned way - by editing the INI file.
 
 [img width=1221]https://staticdelivery.nexusmods.com/mods/1704/images/117908/117908-1795636446-957652675.png[/img]
 
 A couple of tips:
 [list]
 [*]Most menu elements have tooltips with explanations and details.[/*]
-[*]Reset buttons undo the changes made in the menu. Reset All deletes the menu's INI.[/*]
-[*]Use Actions in the General section to export all settings to [i]NPCsLearnToAim.ini[/i], for sharing or to see all the values.[/*]
-[*]The same Actions can reload settings from the INIs at any time. [/*]
+[*]Use Actions in the General section to export all settings to the INI, for sharing or to see all the values.[/*]
+[*]The same Actions can load settings from the INI at any time. [/*]
 [/list]
-
-
 [size=5][color=#76a5af][b]Compatibility[/b][/color][/size]
 
 [b]NPCs Learn to Aim[/b] should be compatible with pretty much everything.
@@ -201,8 +196,6 @@ It also comes with a handy way to include or exclude certain NPCs using keywords
 [*][b]Predictive aim[/b]: NLA will apply the random spread after [url=https://www.nexusmods.com/skyrimspecialedition/mods/51614][b]TDM[/b][/url] has calculated the projectile's trajectory.[/*]
 [*][b]Homing aim[/b]: NLA will skip the random spread, as it wouldn't make sense for a projectile designed to always hit its target.[/*]
 [/list]
-
-
 [size=5][color=#3c78d8][b]Support[/b][/color][/size]
 
 Thank you for using my mods! If you enjoy them and would like to support me, you can use the links below. [url=https://www.flaticon.com/search?author_id=353&style_id=&type=standard&word=cat][img]https://i.imgur.com/1roacCR.png[/img][/url]
