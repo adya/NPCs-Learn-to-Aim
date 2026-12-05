@@ -861,13 +861,16 @@ namespace NLA::Menu
 		preview.holdSeconds = preview.holding ? preview.holdSeconds + dt : 0.0f;
 
 		// Each part scales with its own skill. The Simulated tab has one skill slider, which they all follow.
-		const auto skillOf = [&](Options::SkillSource source, Options::SkillSource fallback) {
-			return shared.simulated ? preview.skill : SkillLevel::For(source, fallback, nullptr, info.magic, actor).Of(actor);
+		const auto effectiveSkillOf = [&](Options::SkillSource source, Options::SkillSource fallback, float skillMultiplier) {
+			if (shared.simulated)
+				return preview.skill * skillMultiplier;
+			const auto skill = SkillLevel::For(source, fallback, nullptr, info.magic, actor);
+			return skill.Of(actor) * skillMultiplier + skill.LegendaryBonus(actor);
 		};
 		const float maxAttribute = shared.simulated ? preview.maxAttribute : actorMaxAttribute;
-		const float effectiveAccuracy = skillOf(attack.skills.accuracy, fallbacks.accuracy) * attack.accuracy.skillMultiplier;
-		const float effectivePrecision = skillOf(attack.skills.precision, fallbacks.precision) * attack.precision.skillMultiplier;
-		const float effectiveRetarget = skillOf(attack.skills.retarget, fallbacks.retarget) * attack.retarget.skillMultiplier;
+		const float effectiveAccuracy = effectiveSkillOf(attack.skills.accuracy, fallbacks.accuracy, attack.accuracy.skillMultiplier);
+		const float effectivePrecision = effectiveSkillOf(attack.skills.precision, fallbacks.precision, attack.precision.skillMultiplier);
+		const float effectiveRetarget = effectiveSkillOf(attack.skills.retarget, fallbacks.retarget, attack.retarget.skillMultiplier);
 
 		const float maxSpread = attack.Aims() ? Details::MaxSpreadFor(Details::SkillFactorFor(attack.accuracy.bounds, effectiveAccuracy)) : 0.0f;
 		const float focus = attack.Aims() && attack.precision.enabled ? Details::SkillFactorFor(attack.precision.bounds, effectivePrecision) : 0.5f;

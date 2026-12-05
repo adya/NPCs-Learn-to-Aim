@@ -8,9 +8,12 @@ namespace NLA
 		RE::ActorValue HighestMagicSkill(RE::Actor* actor) {
 			std::array<RE::ActorValue, 5> properties = { RE::ActorValue::kAlteration, RE::ActorValue::kConjuration, RE::ActorValue::kDestruction, RE::ActorValue::kIllusion, RE::ActorValue::kRestoration };
 
-			return *std::ranges::max_element(properties, [&actor](RE::ActorValue a, RE::ActorValue b) {
-				return actor->AsActorValueOwner()->GetActorValue(a) < actor->AsActorValueOwner()->GetActorValue(b);
-			});
+			// A legendary skill is reset to a low level, so its bonus counts towards being the best one.
+			const auto level = [&actor](RE::ActorValue skill) {
+				return actor->AsActorValueOwner()->GetActorValue(skill) + SkillLevel{ skill }.LegendaryBonus(actor);
+			};
+
+			return *std::ranges::max_element(properties, {}, level);
 		}
 
 		RE::ActorValue ActorValueForSource(Options::SkillSource source, const RE::MagicItem* spell, bool magic, RE::Actor* caster) {
@@ -48,6 +51,19 @@ namespace NLA
 		return actor && Exists() ? actor->AsActorValueOwner()->GetActorValue(actorValue) : 0.0f;
 	}
 
+	std::uint32_t SkillLevel::ActorValueSkill::TimesLegendary() const {
+		const auto index = static_cast<int>(std::to_underlying(actorValue) - std::to_underlying(RE::ActorValue::kOneHanded));
+		if (index < 0 || index >= RE::PlayerCharacter::PlayerSkills::Data::Skill::kTotal)
+			return 0;
+
+		auto* player = RE::PlayerCharacter::GetSingleton();
+		if (!player)
+			return 0;
+
+		const auto* skills = REL::Module::IsVR() ? player->GetVRInfoRuntimeData()->skills : player->GetInfoRuntimeData().skills;
+		return skills && skills->data ? skills->data->legendaryLevels[index] : 0;
+	}
+
 	std::string_view SkillLevel::ActorValueSkill::Name() const {
 		const char* name = RE::ActorValueList::GetActorValueName(actorValue);
 		return name ? name : std::string_view{};
@@ -57,11 +73,15 @@ namespace NLA
 namespace NLA
 {
 	bool SkillLevel::CustomSkill::Exists() const {
-		return global != nullptr;
+		return level != nullptr;
 	}
 
 	float SkillLevel::CustomSkill::PlayerLevel() const {
-		return Exists() ? global->value : 0.0f;
+		return Exists() ? level->value : 0.0f;
+	}
+
+	std::uint32_t SkillLevel::CustomSkill::TimesLegendary() const {
+		return legendary ? static_cast<std::uint32_t>(std::max(0.0f, legendary->value)) : 0;
 	}
 
 	std::string_view SkillLevel::CustomSkill::Name() const {
@@ -82,6 +102,14 @@ namespace NLA
 		return std::get<ActorValueSkill>(skill).LevelOf(actor);
 	}
 
+	float SkillLevel::LegendaryBonus(RE::Actor* actor) const {
+		if (!actor || !actor->IsPlayerRef())
+			return 0.0f;
+
+		const auto times = std::visit([](const auto& source) { return source.TimesLegendary(); }, skill);
+		return static_cast<float>(times) * Options::Player.legendarySkillBonus;
+	}
+
 	std::string_view SkillLevel::Name() const {
 		return std::visit([](const auto& source) { return source.Name(); }, skill);
 	}
@@ -94,7 +122,7 @@ namespace NLA
 	SkillLevel SkillLevel::For(Options::SkillSource source, Options::SkillSource fallback, const RE::MagicItem* spell, bool magic, RE::Actor* caster) {
 		if (CustomSkills::IsCustom(source)) {
 			if (const auto* custom = CustomSkills::Find(source); custom && custom->global) {
-				return { custom->global, custom->name };
+				return { custom->global, custom->legendary, custom->name };
 			}
 			source = fallback;
 		}

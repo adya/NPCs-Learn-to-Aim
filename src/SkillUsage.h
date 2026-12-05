@@ -38,7 +38,7 @@ namespace NLA
 		}
 
 		float EffectiveSkill(RE::Actor* actor) const {
-			return Skill(actor) * skillMultiplier;
+			return Skill(actor) * skillMultiplier + skill.LegendaryBonus(actor);
 		}
 
 		/// Maximum angular deviation (in radians) for the shot, based on the current skill. Use with the `kAccuracy` usage.

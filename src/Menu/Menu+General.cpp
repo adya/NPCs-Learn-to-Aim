@@ -30,6 +30,26 @@ namespace NLA::Menu
 			PopID();
 		}
 
+		void RenderLegendarySkills() {
+			auto& bonus = Options::Player.legendarySkillBonus;
+
+			PushID("LegendarySkills");
+			SeparatorText("Legendary Skills");
+			AlignTextToFramePadding();
+			TextUnformatted("Skill Bonus");
+			SameLine();
+			SetNextItemWidth(180);
+			const auto limit = Options::Limits::kLegendarySkillBonus;
+			if (SliderFloat("##Bonus", &bonus, limit.min, limit.max, "+%.0f")) {
+				bonus = std::round(bonus);
+			}
+			if (IsItemDeactivatedAfterEdit()) {
+				Options::Save();
+			}
+			ShowTooltip("Extra skill for each time you made a skill legendary, added after its Skill Mult. Applies to every skill, including custom skills that count it.");
+			PopID();
+		}
+
 		void FillBuffer(KeywordBuffer& buffer, const std::vector<std::string>& keywords) {
 			strcpy_s(buffer, fmt::format("{}", fmt::join(keywords, ",")).c_str());
 		}
@@ -108,6 +128,7 @@ namespace NLA::Menu
 
 	void RenderGeneralPage(const PageContext& ctx) {
 		if (!ctx.isNPC) {
+			RenderLegendarySkills();
 			return;
 		}
 		RenderSkillShotParts(ctx.cfg);

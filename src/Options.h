@@ -44,6 +44,8 @@ namespace NLA::Options
 	namespace Limits
 	{
 		inline constexpr Limit kSkillMultiplier{ 0.01f, 5.0f };
+		/// Flat skill per time a skill was made legendary.
+		inline constexpr Limit kLegendarySkillBonus{ 0.0f, 100.0f };
 		/// How a fully blind shooter's Accuracy (max spread) is scaled: x1.00 is no effect, above it the spread widens, below it narrows.
 		inline constexpr Limit kAccuracyBlindness{ 0.0f, 5.0f };
 		/// How a fully blind shooter's Precision (focus) is scaled: x1.00 is no effect, above it the focus drops, below it grows. At x2.00 it is gone.
@@ -584,6 +586,9 @@ namespace NLA::Options
 
 	struct PlayerConfig : Config
 	{
+		/// Added to a skill for each time the Player has made it legendary, after the option's skill multiplier. Player only.
+		float legendarySkillBonus = 30.0f;
+
 		static PlayerConfig FromIni(CSimpleIniA& ini, const PlayerConfig& fallback);
 
 		static const PlayerConfig defaultConfig;

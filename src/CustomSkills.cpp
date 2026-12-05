@@ -71,18 +71,35 @@ namespace NLA::CustomSkills
 		std::array<Skill, kCapacity> skills;
 		bool                         dataLoaded = false;
 
-		void Resolve(Skill& skill) {
+		const RE::TESGlobal* Lookup(const std::string& form) {
 			try {
-				skill.global = LookupByRecord(skill.rawForm);
+				return form.empty() ? nullptr : LookupByRecord(form);
 			} catch (const std::exception&) {
 				// Thrown for a FormID that isn't a number.
-				skill.global = nullptr;
+				return nullptr;
 			}
+		}
+
+		void Resolve(Skill& skill) {
+			auto parts = clib_util::distribution::split_entry(skill.rawForm, kFormSeparator);
+			// The legendary count's global is optional.
+			parts.resize(2);
+			const auto level = clib_util::string::trim_copy(parts[0]);
+			const auto legendary = clib_util::string::trim_copy(parts[1]);
+
+			skill.global = Lookup(level);
+			skill.legendary = Lookup(legendary);
 
 			if (skill.global) {
-				logger::info("Custom skill '{}' reads its level from '{}'", skill.name, skill.rawForm);
+				logger::info("Custom skill '{}' reads its level from '{}'", skill.name, level);
 			} else {
-				logger::warn("Custom skill '{}': '{}' is not a loaded global. Whatever scales with it uses the default skill instead.", skill.name, skill.rawForm);
+				logger::warn("Custom skill '{}': '{}' is not a loaded global. Whatever scales with it uses the default skill instead.", skill.name, level);
+			}
+
+			if (skill.legendary) {
+				logger::info("Custom skill '{}' reads its legendary count from '{}'", skill.name, legendary);
+			} else if (!legendary.empty()) {
+				logger::warn("Custom skill '{}': '{}' is not a loaded global. It gets no legendary bonus.", skill.name, legendary);
 			}
 		}
 	}
@@ -123,6 +140,7 @@ namespace NLA::CustomSkills
 		free->name = name;
 		free->rawForm = form;
 		free->global = nullptr;
+		free->legendary = nullptr;
 		if (dataLoaded) {
 			Resolve(*free);
 		}
@@ -134,6 +152,7 @@ namespace NLA::CustomSkills
 			auto& skill = skills[static_cast<std::size_t>(source) - kFirstSource];
 			skill.used = false;
 			skill.global = nullptr;
+			skill.legendary = nullptr;
 		}
 	}
 

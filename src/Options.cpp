@@ -170,6 +170,8 @@ namespace NLA::Options
 			}
 		}
 
+		constexpr const char* kLegendarySkillBonusKey = "fLegendarySkillBonus";
+
 		constexpr std::array kColumnNames{ "Bow", "Crossbow", "Spell", "Conc. Spell", "Staff", "Conc. Staff", "Scroll" };
 		static_assert(kColumnNames.size() == AttackKind::kAll.size());
 
@@ -531,6 +533,7 @@ namespace NLA::Options
 		logger::info("");
 		if (Player.enabled) {
 			LogConfig("Player", Player, false);
+			logger::info("Skill bonus per legendary: {:.0f}", Player.legendarySkillBonus);
 		} else {
 			logger::info("Mod is disabled for Player");
 		}
@@ -560,6 +563,7 @@ namespace NLA::Options
 
 		SaveConfig(ini, "NPC", NPC, NPCBase);
 		SaveConfig(ini, "Player", Player, PlayerBase);
+		SetOrDeleteValue(ini, "Player", kLegendarySkillBonusKey, Player.legendarySkillBonus, PlayerBase.legendarySkillBonus);
 
 		SetOrDeleteKeywords(ini, "NPC", "sExcludeKeywords", NPC.excludeKeywords, NPCBase.excludeKeywords);
 		SetOrDeleteKeywords(ini, "NPC", "sIncludeKeywords", NPC.includeKeywords, NPCBase.includeKeywords);
@@ -584,6 +588,7 @@ namespace NLA::Options
 
 		SaveConfig(ini, "NPC", NPC, NPCConfig::defaultConfig, true);
 		SaveConfig(ini, "Player", Player, PlayerConfig::defaultConfig, true);
+		SetOrDeleteValue(ini, "Player", kLegendarySkillBonusKey, Player.legendarySkillBonus, PlayerConfig::defaultConfig.legendarySkillBonus, true);
 
 		SetOrDeleteKeywords(ini, "NPC", "sExcludeKeywords", NPC.excludeKeywords, NPCConfig::defaultConfig.excludeKeywords, true);
 		SetOrDeleteKeywords(ini, "NPC", "sIncludeKeywords", NPC.includeKeywords, NPCConfig::defaultConfig.includeKeywords, true);
@@ -736,11 +741,14 @@ namespace NLA::Options
 	}
 
 	PlayerConfig PlayerConfig::FromIni(CSimpleIniA& ini, const PlayerConfig& fallback) {
-		return PlayerConfig{ Config::FromIni(ini, "Player", fallback) };
+		PlayerConfig result{ Config::FromIni(ini, "Player", fallback) };
+		result.legendarySkillBonus = ReadClamped(ini, "Player", kLegendarySkillBonusKey, fallback.legendarySkillBonus, Limits::kLegendarySkillBonus);
+		return result;
 	}
 
 	NPCConfig NPCConfig::FromIni(CSimpleIniA& ini, const NPCConfig& fallback) {
 		NPCConfig result{ Config::FromIni(ini, "NPC", fallback) };
+		WarnUnsupported(ini, "NPC", std::array{ Key{ kLegendarySkillBonusKey } }, kUnsupported);
 
 		// A key that is present but empty means "no keywords", whereas a missing one keeps the fallback.
 		const auto readKeywords = [&](const char* key, const std::vector<std::string>& keywords) {

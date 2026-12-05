@@ -6,6 +6,7 @@ namespace NLA::CustomSkills
 {
 	inline constexpr std::size_t kCapacity = 32;
 	inline constexpr std::size_t kMaxNameLength = 32;
+	inline constexpr std::string_view kFormSeparator = "|";
 
 	struct Skill
 	{
@@ -14,6 +15,8 @@ namespace NLA::CustomSkills
 		std::string rawForm;
 
 		const RE::TESGlobal* global = nullptr;
+		/// Counts how many times the skill was made legendary. Null if none is declared or it isn't loaded.
+		const RE::TESGlobal* legendary = nullptr;
 		/// Whether the slot holds a skill.
 		bool used = false;
 	};

@@ -12,8 +12,9 @@ namespace NLA
 		explicit SkillLevel(RE::ActorValue actorValue) :
 			skill(ActorValueSkill{ actorValue }) {}
 
-		SkillLevel(const RE::TESGlobal* global, std::string_view name) :
-			skill(CustomSkill{ global, std::string(name) }) {}
+		/// `legendary` is null for a custom skill that doesn't count how many times it was made legendary.
+		SkillLevel(const RE::TESGlobal* level, const RE::TESGlobal* legendary, std::string_view name) :
+			skill(CustomSkill{ level, legendary, std::string(name) }) {}
 
 		/// Returns the skill that `source` stands for.
 		/// @param fallback Built-in source used instead of a custom skill whose global isn't loaded.
@@ -25,6 +26,9 @@ namespace NLA
 		operator bool() const;
 
 		float Of(RE::Actor* actor) const;
+
+		/// Flat skill bonus the Player gets for having made the skill legendary.
+		float LegendaryBonus(RE::Actor* actor) const;
 
 		std::string_view Name() const;
 
@@ -38,16 +42,19 @@ namespace NLA
 
 			bool             Exists() const;
 			float            LevelOf(RE::Actor* actor) const;
+			std::uint32_t    TimesLegendary() const;
 			std::string_view Name() const;
 		};
 
 		struct CustomSkill
 		{
-			const RE::TESGlobal* global{ nullptr };
+			const RE::TESGlobal* level{ nullptr };
+			const RE::TESGlobal* legendary{ nullptr };
 			std::string          name;
 
 			bool             Exists() const;
 			float            PlayerLevel() const;
+			std::uint32_t    TimesLegendary() const;
 			std::string_view Name() const;
 		};
 

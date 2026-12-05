@@ -35,16 +35,23 @@ namespace NLA::Menu
 			return entries;
 		}
 
+		/// What a drop-down of globals keeps between frames.
+		struct GlobalComboState
+		{
+			std::vector<GlobalEntry> entries;
+			std::vector<std::size_t> matches;
+			char                     filter[128] = "";
+			std::string              preview;
+			bool                     wasOpen = false;
+		};
+
 		/// A drop-down of the loaded globals, with a text filter at the top of it. Only the rows in view are submitted, as there are thousands.
-		void GlobalCombo(const RE::TESGlobal*& selected, float width) {
-			static std::vector<GlobalEntry> entries;
-			static std::vector<std::size_t> matches;
-			static char                     filter[128] = "";
-			static std::string              preview;
-			static bool                     wasOpen = false;
+		/// `none` is shown while nothing is picked, and `clearable` offers to go back to that.
+		void GlobalCombo(GlobalComboState& state, const RE::TESGlobal*& selected, float width, const char* none, bool clearable) {
+			auto& [entries, matches, filter, preview, wasOpen] = state;
 
 			if (!selected) {
-				preview = "Pick a global...";
+				preview = none;
 			}
 
 			SetNextItemWidth(width);
@@ -53,7 +60,7 @@ namespace NLA::Menu
 				return;
 			}
 
-			const auto refilter = [] {
+			const auto refilter = [&] {
 				matches.clear();
 				for (std::size_t i = 0; i < entries.size(); ++i) {
 					if (clib_util::string::icontains(entries[i].label, filter)) {
@@ -71,9 +78,13 @@ namespace NLA::Menu
 			}
 
 			SetNextItemWidth(-1.0f);
-			const bool filtered = InputTextWithHint("##Filter", "Filter by name or plugin", filter, sizeof(filter));
+			const bool filtered = InputTextWithHint("##Filter", "Filter by name or plugin", filter, sizeof(state.filter));
 			if (filtered) {
 				refilter();
+			}
+
+			if (clearable && Selectable("None", !selected)) {
+				selected = nullptr;
 			}
 
 			const float rowHeight = GetTextLineHeightWithSpacing();
@@ -138,6 +149,9 @@ namespace NLA::Menu
 		void RenderAddRow() {
 			static char                 name[CustomSkills::kMaxNameLength + 1] = "";
 			static const RE::TESGlobal* global = nullptr;
+			static const RE::TESGlobal* legendary = nullptr;
+			static GlobalComboState     levelCombo;
+			static GlobalComboState     legendaryCombo;
 
 			AlignTextToFramePadding();
 			TextUnformatted("Name");
@@ -150,8 +164,14 @@ namespace NLA::Menu
 			SameLine();
 			// Narrower than usual when the window is, so that the Add button stays in it.
 			const float addWidth = CalcTextSize("Add").x + GetStyle()->FramePadding.x * 2 + GetStyle()->ItemSpacing.x;
-			GlobalCombo(global, std::clamp(GetContentRegionAvail().x - addWidth, kNameWidth, kGlobalWidth));
+			GlobalCombo(levelCombo, global, std::clamp(GetContentRegionAvail().x - addWidth, kNameWidth, kGlobalWidth), "Pick a global...", false);
 			ShowTooltip("The global variable that holds the skill's level.");
+
+			AlignTextToFramePadding();
+			TextUnformatted("Legendary");
+			SameLine();
+			GlobalCombo(legendaryCombo, legendary, std::clamp(GetContentRegionAvail().x - addWidth, kNameWidth, kGlobalWidth), "None", true);
+			ShowTooltip("Optional: the global variable that counts how many times the skill was made legendary.");
 
 			const char* problem = NameErrorText(CustomSkills::ValidateName(name));
 			if (!problem && !global) {
@@ -162,10 +182,15 @@ namespace NLA::Menu
 			{
 				DisabledIf off{ problem != nullptr };
 				if (Button("Add")) {
-					CustomSkills::Add(name, CustomSkills::FormSpec(global));
+					auto form = CustomSkills::FormSpec(global);
+					if (legendary) {
+						form.append(CustomSkills::kFormSeparator).append(CustomSkills::FormSpec(legendary));
+					}
+					CustomSkills::Add(name, form);
 					Options::Save();
 					name[0] = '\0';
 					global = nullptr;
+					legendary = nullptr;
 				}
 			}
 			// Nothing to complain about before anything is typed or picked.
@@ -181,13 +206,14 @@ namespace NLA::Menu
 				return;
 			}
 
-			if (!BeginTable("##CustomSkills", 4, ImGuiTableFlags_Borders | ImGuiTableFlags_RowBg | ImGuiTableFlags_SizingFixedFit)) {
+			if (!BeginTable("##CustomSkills", 5, ImGuiTableFlags_Borders | ImGuiTableFlags_RowBg | ImGuiTableFlags_SizingFixedFit)) {
 				return;
 			}
 			TableSetupColumn("Name", ImGuiTableColumnFlags_WidthFixed, kNameWidth);
 			// The global takes whatever the others leave, and the last two are as wide as what is in them, so that the table always fits the window.
 			TableSetupColumn("Global", ImGuiTableColumnFlags_WidthStretch);
 			TableSetupColumn("Level", ImGuiTableColumnFlags_WidthFixed);
+			TableSetupColumn("Legendary", ImGuiTableColumnFlags_WidthFixed);
 			TableSetupColumn("##Remove", ImGuiTableColumnFlags_WidthFixed);
 			TableHeadersRow();
 
@@ -209,6 +235,15 @@ namespace NLA::Menu
 				} else {
 					TextDisabled("missing");
 					ShowTooltip("No loaded global matches. Is the plugin installed? Settings that use this skill fall back to their default.");
+				}
+				TableNextColumn();
+				if (skill.legendary) {
+					Text("%.0f", skill.legendary->value);
+				} else if (skill.rawForm.find(CustomSkills::kFormSeparator) != std::string::npos) {
+					TextDisabled("missing");
+					ShowTooltip("No loaded global matches, so the skill gets no legendary bonus.");
+				} else {
+					TextDisabled("-");
 				}
 				TableNextColumn();
 				if (Button("Remove")) {
