@@ -4,8 +4,8 @@
 
 namespace NLA::CustomSkills
 {
-	inline constexpr std::size_t kCapacity = 32;
-	inline constexpr std::size_t kMaxNameLength = 32;
+	inline constexpr std::size_t      kCapacity = 32;
+	inline constexpr std::size_t      kMaxNameLength = 32;
 	inline constexpr std::string_view kFormSeparator = "|";
 
 	struct Skill
