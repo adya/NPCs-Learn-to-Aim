@@ -131,44 +131,44 @@ namespace NLA::Options
 		bool SupportsSkillShots(const Config& config) {
 			return std::ranges::any_of(AttackKind::kAll, [&](const AttackKind& kind) { return (config.*kind.config).skillShot != Config::Scaling::kNone; });
 		}
+	}
 
-		void SaveConfig(CSimpleIniA& ini, const char* a_section, const Config& custom, const Config& defaults, bool writeDefaults) {
-			SetOrDeleteValue(ini, a_section, "bEnabled", custom.enabled, defaults.enabled, writeDefaults);
+	void SaveConfig(CSimpleIniA& ini, const char* a_section, const Config& custom, const Config& defaults, bool writeDefaults) {
+		SetOrDeleteValue(ini, a_section, "bEnabled", custom.enabled, defaults.enabled, writeDefaults);
 
-			if (SupportsSkillShots(defaults)) {
-				SetOrDeleteValue(ini, a_section, "bHeadshots", custom.headshots, defaults.headshots, writeDefaults);
-				SetOrDeleteValue(ini, a_section, "bArmshots", custom.armshots, defaults.armshots, writeDefaults);
-				SetOrDeleteValue(ini, a_section, "bLegshots", custom.legshots, defaults.legshots, writeDefaults);
+		if (SupportsSkillShots(defaults)) {
+			SetOrDeleteValue(ini, a_section, "bHeadshots", custom.headshots, defaults.headshots, writeDefaults);
+			SetOrDeleteValue(ini, a_section, "bArmshots", custom.armshots, defaults.armshots, writeDefaults);
+			SetOrDeleteValue(ini, a_section, "bLegshots", custom.legshots, defaults.legshots, writeDefaults);
+		}
+
+		for (const AttackKind& kind : AttackKind::kAll) {
+			const Keys& keys = Keys::For(kind);
+			const auto& attack = custom.*kind.config;
+			const auto& defaultAttack = defaults.*kind.config;
+
+			SetOrDeleteValue(ini, a_section, keys.enabled.c_str(), attack.enabled, defaultAttack.enabled, writeDefaults);
+			SetOrDeleteValue(ini, a_section, keys.aiming.c_str(), attack.aiming, defaultAttack.aiming, writeDefaults);
+
+			SaveAim(ini, a_section, keys.accuracy, attack.accuracy, defaultAttack.accuracy, writeDefaults, false);
+			SaveAim(ini, a_section, keys.precision, attack.precision, defaultAttack.precision, writeDefaults);
+			SetOrDeleteValue(ini, a_section, keys.accuracyBlindness.c_str(), attack.accuracyBlindness, defaultAttack.accuracyBlindness, writeDefaults);
+			SetOrDeleteValue(ini, a_section, keys.precisionBlindness.c_str(), attack.precisionBlindness, defaultAttack.precisionBlindness, writeDefaults);
+			if (kind.concentration) {
+				SaveAim(ini, a_section, keys.retarget, attack.retarget, defaultAttack.retarget, writeDefaults);
+				SetOrDeleteValue(ini, a_section, keys.retargetBlindness.c_str(), attack.retargetBlindness, defaultAttack.retargetBlindness, writeDefaults);
 			}
 
-			for (const AttackKind& kind : AttackKind::kAll) {
-				const Keys& keys = Keys::For(kind);
-				const auto& attack = custom.*kind.config;
-				const auto& defaultAttack = defaults.*kind.config;
-
-				SetOrDeleteValue(ini, a_section, keys.enabled.c_str(), attack.enabled, defaultAttack.enabled, writeDefaults);
-				SetOrDeleteValue(ini, a_section, keys.aiming.c_str(), attack.aiming, defaultAttack.aiming, writeDefaults);
-
-				SaveAim(ini, a_section, keys.accuracy, attack.accuracy, defaultAttack.accuracy, writeDefaults, false);
-				SaveAim(ini, a_section, keys.precision, attack.precision, defaultAttack.precision, writeDefaults);
-				SetOrDeleteValue(ini, a_section, keys.accuracyBlindness.c_str(), attack.accuracyBlindness, defaultAttack.accuracyBlindness, writeDefaults);
-				SetOrDeleteValue(ini, a_section, keys.precisionBlindness.c_str(), attack.precisionBlindness, defaultAttack.precisionBlindness, writeDefaults);
-				if (kind.concentration) {
-					SaveAim(ini, a_section, keys.retarget, attack.retarget, defaultAttack.retarget, writeDefaults);
-					SetOrDeleteValue(ini, a_section, keys.retargetBlindness.c_str(), attack.retargetBlindness, defaultAttack.retargetBlindness, writeDefaults);
-				}
-
-				SaveSkillSources(ini, a_section, keys.skills, attack.skills, defaultAttack.skills, kind.concentration, defaultAttack.skillShot != Config::Scaling::kNone, writeDefaults);
-				if (kind.range) {
-					SaveScaling(ini, a_section, keys.range, attack.range, defaultAttack.range, writeDefaults);
-				}
-				SaveScaling(ini, a_section, keys.speed, attack.speed, defaultAttack.speed, writeDefaults);
-				if (defaultAttack.skillShot != Config::Scaling::kNone) {
-					SaveScaling(ini, a_section, keys.skillShot, attack.skillShot, defaultAttack.skillShot, writeDefaults);
-				}
-				SaveSteadying(ini, a_section, keys.steadying, attack.steadying, defaultAttack.steadying, writeDefaults);
-				SaveFatigue(ini, a_section, keys.fatigue, attack.fatigue, defaultAttack.fatigue, writeDefaults);
+			SaveSkillSources(ini, a_section, keys.skills, attack.skills, defaultAttack.skills, kind.concentration, defaultAttack.skillShot != Config::Scaling::kNone, writeDefaults);
+			if (kind.range) {
+				SaveScaling(ini, a_section, keys.range, attack.range, defaultAttack.range, writeDefaults);
 			}
+			SaveScaling(ini, a_section, keys.speed, attack.speed, defaultAttack.speed, writeDefaults);
+			if (defaultAttack.skillShot != Config::Scaling::kNone) {
+				SaveScaling(ini, a_section, keys.skillShot, attack.skillShot, defaultAttack.skillShot, writeDefaults);
+			}
+			SaveSteadying(ini, a_section, keys.steadying, attack.steadying, defaultAttack.steadying, writeDefaults);
+			SaveFatigue(ini, a_section, keys.fatigue, attack.fatigue, defaultAttack.fatigue, writeDefaults);
 		}
 	}
 
@@ -177,7 +177,10 @@ namespace NLA::Options
 		std::error_code                    error;
 		if (std::filesystem::is_directory(kConfigsPath, error)) {
 			paths = clib_util::distribution::get_configs_paths(kConfigsPath);
-			std::erase_if(paths, [](const auto& path) { return clib_util::string::iequals(path.filename().string(), kMenuIniName); });
+			std::erase_if(paths, [](const auto& path) {
+				const auto name = path.filename().string();
+				return clib_util::string::iequals(name, kMenuIniName) || clib_util::string::iequals(name, kScriptIniName);
+			});
 		}
 		if (std::filesystem::exists(kMainIniPath, error)) {
 			paths.insert(paths.begin(), kMainIniPath);
@@ -190,12 +193,14 @@ namespace NLA::Options
 		return !std::filesystem::exists(path, error) || ini.LoadFile(path.c_str()) >= 0;
 	}
 
-	void SaveFile(CSimpleIniA& ini, const std::filesystem::path& path) {
+	bool SaveFile(CSimpleIniA& ini, const std::filesystem::path& path) {
 		std::error_code error;
 		std::filesystem::create_directories(path.parent_path(), error);
 		if (ini.SaveFile(path.c_str()) < 0) {
 			logger::error("Failed to save settings to {}", path.string());
+			return false;
 		}
+		return true;
 	}
 
 	void SaveActors(CSimpleIniA& ini, const NPCConfig& npc, const PlayerConfig& player, bool writeDefaults) {
@@ -205,6 +210,13 @@ namespace NLA::Options
 
 		SetOrDeleteKeywords(ini, "NPC", "sExcludeKeywords", NPC.excludeKeywords, npc.excludeKeywords, writeDefaults);
 		SetOrDeleteKeywords(ini, "NPC", "sIncludeKeywords", NPC.includeKeywords, npc.includeKeywords, writeDefaults);
+	}
+
+	void WriteAll(CSimpleIniA& ini) {
+		SetLogLevelValue(ini, spdlog::default_logger()->level());
+		CustomSkills::Export(ini);
+
+		SaveActors(ini, NPCConfig::defaultConfig, PlayerConfig::defaultConfig, true);
 	}
 
 	Config Config::FromIni(CSimpleIniA& ini, const char* a_section, const Config& defaults) {

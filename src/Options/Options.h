@@ -6,6 +6,7 @@
 #include "Options+Ini.h"
 #include "Options+Log.h"
 #include "Options+Menu.h"
+#include "Options+Papyrus.h"
 
 namespace NLA::Options
 {
@@ -47,8 +48,8 @@ namespace NLA::Options
 		}
 	}
 
-	/// Merges `Data\SKSE\Plugins\NPCsLearnToAim.ini` next to the DLL, then the INIs of the `NPCsLearnToAim` folder alphabetically, then the
-	/// menu's `NPCsLearnToAim_Menu.ini` from that folder. A key read later replaces one read earlier.
+	/// Merges `Data\SKSE\Plugins\NPCsLearnToAim.ini` next to the DLL, then the INIs of the `NPCsLearnToAim` folder alphabetically, then
+	/// `NPCsLearnToAim_Papyrus.ini` and the menu's `NPCsLearnToAim_Menu.ini` from that folder. A key read later replaces one read earlier.
 	void Load();
 
 	/// An incremental identifier that can be used to track when Options are reloaded.

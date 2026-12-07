@@ -40,11 +40,7 @@ namespace NLA::Options
 			return;
 		}
 
-		SetLogLevelValue(ini, spdlog::default_logger()->level());
-		CustomSkills::Export(ini);
-
-		SaveActors(ini, NPCConfig::defaultConfig, PlayerConfig::defaultConfig, true);
-
+		WriteAll(ini);
 		SaveFile(ini, kMainIniPath);
 
 		// The exported file is one of those the menu's changes are compared against.

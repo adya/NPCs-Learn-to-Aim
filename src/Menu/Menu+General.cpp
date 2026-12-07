@@ -126,6 +126,25 @@ namespace NLA::Menu
 		}
 	}
 
+#ifndef NDEBUG
+	namespace
+	{
+		/// Runs `test/Papyrus/NLA_Test.psc`, which has to be in `Data\Scripts`. Older games have no console command that calls a script.
+		void RenderPapyrusTest() {
+			SeparatorText("Debug");
+			if (Button("Run Papyrus Test", ImVec2(250, 0))) {
+				auto* vm = RE::BSScript::Internal::VirtualMachine::GetSingleton();
+
+				RE::BSTSmartPointer<RE::BSScript::IStackCallbackFunctor> callback;
+				if (!vm || !vm->DispatchStaticCall("NLA_Test", "Run", RE::MakeFunctionArguments(), callback)) {
+					logger::error("Failed to call NLA_Test.Run. Is NLA_Test.pex in Data\\Scripts?");
+				}
+			}
+			ShowTooltip("The result shows in a message box once the game is unpaused. A save has to be loaded.");
+		}
+	}
+#endif
+
 	void RenderGeneralPage(const PageContext& ctx) {
 		if (!ctx.isNPC) {
 			RenderLegendarySkills();
@@ -158,5 +177,10 @@ namespace NLA::Menu
 
 		Spacing();
 		RenderLogLevel();
+
+#ifndef NDEBUG
+		Spacing();
+		RenderPapyrusTest();
+#endif
 	}
 }
